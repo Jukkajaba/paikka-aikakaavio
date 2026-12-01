@@ -354,10 +354,28 @@ body.ctrl-held #chart [data-role="depend"], body.ctrl-held #gantt [data-gr="gdep
 </div>
 
 <script>
-// diagnostiikka: viimeisimmät virheet ja toiminnot ongelmailmoitusta varten (ei tallenneta mihinkään ilman käyttäjän lupaa)
-window.__diag = { errs: [], acts: [] };
-window.addEventListener('error', e => { const d = window.__diag; d.errs.push({ m: String(e.message || '').slice(0, 200), at: String(e.filename || '').split('/').pop() + ':' + (e.lineno || 0) }); if (d.errs.length > 10) d.errs.shift(); });
-window.addEventListener('unhandledrejection', e => { const d = window.__diag; d.errs.push({ m: 'promise: ' + String(e.reason && e.reason.message || e.reason).slice(0, 200), at: '' }); if (d.errs.length > 10) d.errs.shift(); });
+// diagnostiikka: viimeisimmät virheet ja toiminnot ongelmailmoitusta varten. Virheet säilyvät tällä laitteella myös sivun
+// uudelleenlatauksen yli, jotta kaatumista edeltänyt virhe ei katoa. Mitään ei lähetetä automaattisesti, ellei automaattinen
+// lähetys ole päällä (DIAG_REMOTE, ks. Ilmoita ongelma -osio), ja silloinkin vain tekniset tiedot ilman projektin sisältöä.
+window.__diag = (function () {
+  const KEY = 'aik-diag-v1', MAX = 20; let errs = [];
+  try { const o = JSON.parse(localStorage.getItem(KEY) || '[]'); if (Array.isArray(o)) errs = o.filter(x => x && x.m).slice(-MAX); } catch (e) { }
+  const d = { errs: errs, acts: [], listeners: [], session: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) };
+  // pinosta vain tiedosto:rivi -kohdat, ei osoitteita eikä tietoja
+  const where = st => String(st || '').split('\n').slice(1, 5).map(x => { const m = /([^\/\s()]+):(\d+):\d+\)?\s*$/.exec(x.trim()); return m ? m[1] + ':' + m[2] : ''; }).filter(Boolean).join(' < ').slice(0, 300);
+  d.add = (msg, at, stack) => {
+    const m = String(msg || '').slice(0, 200), last = errs[errs.length - 1], t = new Date().toISOString();
+    if (last && last.m === m && last.at === at && last.s === d.session) { last.n = (last.n || 1) + 1; last.t = t; }
+    else { errs.push({ m: m, at: at, stack: where(stack), t: t, s: d.session, n: 1 }); if (errs.length > MAX) errs.shift(); }
+    try { localStorage.setItem(KEY, JSON.stringify(errs)); } catch (e) { }
+    d.listeners.forEach(f => { try { f(errs[errs.length - 1]); } catch (e) { } });
+  };
+  d.clear = () => { errs.length = 0; try { localStorage.removeItem(KEY); } catch (e) { } };
+  return d;
+})();
+// ResizeObserver-ilmoitus on selaimen vaaraton huomautus, ei virhe: sitä ei kirjata eikä näytetä käyttäjälle
+window.addEventListener('error', e => { if (!e.message || /ResizeObserver loop/.test(e.message)) return; window.__diag.add(e.message, String(e.filename || '').split('/').pop() + ':' + (e.lineno || 0), e.error && e.error.stack); });
+window.addEventListener('unhandledrejection', e => { const r = e.reason; window.__diag.add('promise: ' + String(r && r.message || r), '', r && r.stack); });
 // <logic>
 let N_DAYS = 130, N_WEEKS = 26;
 const MIN_WEEKS = 4, MAX_WEEKS = 260;
@@ -1371,6 +1389,8 @@ const XLS = (() => {
   const readDim = () => ({ sw: gScroll.clientWidth, ww: gWrap.clientWidth, hw: gH.clientWidth, hsl: gH.scrollLeft, top: gScroll.getBoundingClientRect().top + window.scrollY, sh: gScroll.clientHeight, st: gScroll.scrollTop });
   function render() { gDimOn = false; if (view === 'gantt') { gDim = readDim(); gDimOn = true; } gNormGroups(); { const sl = byId(selId); if (sl && !sl.flat && trade(sl.trade)) drawTrade = sl.trade; } PH('start'); try { renderResPanel(); } catch (err) { } _tc = new Map(); const _t0 = performance.now(); try { renderInner(); } finally { _tc = null; gDimOn = false; window.__rms = Math.round(performance.now() - _t0); } try { panel.querySelectorAll('[data-partial]').forEach(x => { x.indeterminate = true; }); } catch (err) { } PH('end'); refreshLvl(); try { renderWelcome(); } catch (err) { } const rb = document.getElementById('resBtn'); if (rb) rb.setAttribute('aria-pressed', String(resOn)); const w = window.__ph; if (w) w.n = (w.n || 0) + 1; const dc = document.getElementById('depClear'); if (dc) dc.disabled = !deps.length; }
   let lcache = new Map();
+  let chartStale = false;
+  let hidCache = null; // vedon aikana piilossa olevan paikka-aikakaavion luvut (resurssit, huomiot) käytetään edellisestä päivityksestä
   function renderInner() {
     if (needRoom) { needRoom = false; gEnsureRoom(); }
     PH('prep'); ensureOrd();
@@ -1385,7 +1405,10 @@ const XLS = (() => {
     const LEFT = narrow ? 56 : clamp(Math.round(labMax * 6.4 + 22), 112, 210), RIGHT = 14, visD = Math.min(calLen(), Math.max(calVpw(), gVisW * calVpw())), dayW = (W - LEFT - RIGHT) / visD;
     gOff = clamp(gOff, 0, Math.max(0, calLen() - visD));
     if (!RES.some(r => r.id === hRes)) hRes = RES[0].id;
-    const hist = histogram(lines, hRes), histN = hist.reduce((q, x) => q + x.length, 0), hr = resById(hRes);
+    // Kun Gantt tai tahti on näkyvissä ja vedetään, resurssit ja työjärjestyshuomiot lasketaan vasta vedon päätyttyä: ne näkyvät vain
+    // paikka-aikakaaviossa ja yhteenvedossa, ja vedon jälkeinen päivitys laskee ne uudelleen.
+    const hidDrag = !!drag && (view === 'gantt' || view === 'takt') && !!hidCache && hidCache.hRes === hRes && hidCache.nl === lines.length;
+    const hist = hidDrag ? hidCache.hist : histogram(lines, hRes), histN = hist.reduce((q, x) => q + x.length, 0), hr = resById(hRes);
     resOn = resMode === 'on' || (resMode === 'auto' && histN <= 15000); // hyvin isoissa aikatauluissa resurssit ovat oletuksena piilossa
     const avail = gFit ? Math.max(330, window.innerHeight - (wrap.getBoundingClientRect().top + window.scrollY) - 30 - 12 - 52 - (resOn ? 88 : 0) - (document.getElementById('cbar') && document.getElementById('cbar').parentNode === wrap ? document.getElementById('cbar').offsetHeight + 10 : 0)) : 330, rowH = gPrintRowH || clamp(Math.floor(avail / L * ROWF[gRowK]), Math.round(22 * ROWF[gRowK]), Math.round((gFit ? 90 : 46) * ROWF[gRowK])), hy = CAL.ax === 'wd' ? 12 : 0, TOP = 30 + hy, bodyH = L * rowH, histTop = TOP + bodyH + (prtBot ? (hy ? 42 : 20) : 0) + (resOn ? 18 : 0), HH = resOn ? (narrow ? 56 : 70) : 0, H = histTop + HH + 12;
     G = { LEFT: LEFT, dayW: dayW, rowH: rowH, TOP: TOP, bodyH: bodyH, L: L, rm: RM, rows: VR ? VR.rows : null, W: W, visD: visD, RIGHT: RIGHT };
@@ -1393,7 +1416,13 @@ const XLS = (() => {
     { const need = visD < calLen(); fH.hidden = !need; if (need) { const cw = fH.clientWidth || W; fHi.style.width = Math.round(cw * calLen() / visD) + 'px'; const sl = Math.round(gOff * cw / visD); if (Math.abs(fH.scrollLeft - sl) > 1) { fSyncing = true; fH.scrollLeft = sl; } } }
     const XC = c => LEFT + (c - gOff) * dayW, X = d => XC(w2cS(d)), XE = e => XC(w2cE(e));
     const Ytop = i => TOP + (L - 1 - (RM ? RM[i] : i)) * rowH, Ybot = i => TOP + (L - (RM ? RM[i] : i)) * rowH, Yrow = r => TOP + (L - 1 - r) * rowH;
-    PH('buildsvg'); const vio = violations(lines); PH('violations'); PH('hist');
+    PH('buildsvg'); const vio = hidDrag ? hidCache.vio : violations(lines); PH('violations'); PH('hist');
+    const peak = hidDrag ? hidCache.peak : hist.reduce((m, a) => Math.max(m, a.reduce((s, x) => s + x.crew, 0)), 0), peakP = hidDrag ? hidCache.peakP : hRes === RES[0].id || RES.length < 2 ? peak : histogram(lines, RES[0].id).reduce((m, a) => Math.max(m, a.reduce((s, x) => s + x.crew, 0)), 0);
+    if (!hidDrag) hidCache = { hRes: hRes, nl: lines.length, hist: hist, vio: vio, peak: peak, peakP: peakP };
+    // Piilossa olevaa paikka-aikakaaviota ei rakenneta, kun Gantt tai tahti on näkyvissä: se olisi noin puolet päivityksen ajasta.
+    // Kaavio rakennetaan, kun paikka-aikakaavio avataan (setView kutsuu render). Yhteenvedon huippuväki ja huomiot lasketaan aina.
+    const chartOn = view !== 'gantt' && view !== 'takt';
+    if (chartOn) {
     const p = [], lab = [];
     p.push('<defs><clipPath id="fclip"><rect x="' + LEFT + '" y="0" width="' + (W - LEFT - RIGHT) + '" height="' + H + '"/></clipPath></defs><g clip-path="url(#fclip)">');
     const weekPx = dayW * calVpw(), step = weekPx < 4.5 ? 13 : weekPx < 7.5 ? 8 : weekPx < 16 ? 4 : weekPx < 30 ? 2 : 1;
@@ -1550,7 +1579,6 @@ const XLS = (() => {
       const cx = X(v.at), cy = Ytop(v.loc) + rowH / 2;
       p.push('<path d="M' + cx + ' ' + (cy - 8) + 'L' + (cx + 8) + ' ' + cy + 'L' + cx + ' ' + (cy + 8) + 'L' + (cx - 8) + ' ' + cy + 'Z" fill="var(--warn)" stroke="var(--panel)" stroke-width="1.5" pointer-events="none"><title>Työjärjestys: ' + esc(trade(byId(v.b).trade).name) + ' alkaa ennen kuin ' + esc(trade(byId(v.a).trade).name) + ' on valmis (' + esc(LOCS[v.loc].name) + ')</title></path>');
     });
-    const peak = hist.reduce((m, a) => Math.max(m, a.reduce((s, x) => s + x.crew, 0)), 0), peakP = hRes === RES[0].id || RES.length < 2 ? peak : histogram(lines, RES[0].id).reduce((m, a) => Math.max(m, a.reduce((s, x) => s + x.crew, 0)), 0);
     if (resOn) {
     const yMax = Math.ceil(Math.max(peak, hRes === RES[0].id ? 10 : 2) / 5) * 5, base = histTop + HH, sc = HH / yMax, gstep = yMax <= 5 ? 1 : yMax <= 10 ? 5 : yMax <= 100 ? 10 : niceStep(yMax / 8);
     for (let g = 0; g <= yMax; g += gstep) {
@@ -1586,6 +1614,8 @@ const XLS = (() => {
     PH('histdraw'); p.push(MSf.hit); svg.innerHTML = p.join(''); PH('innerHTML');
     svg.classList.toggle('dragging', !!drag);
     drawHandles();
+    chartStale = false;
+    } else if (!chartStale) { svg.innerHTML = ''; chartStale = true; } // piilossa oleva kaavio tyhjennetään, ettei vanhentunut sisältö jää sivulle
 
     PH('handles'); const dvio = depViolations(lines, validDeps()), bad = vio.length + dvio.length; PH('depvio');
     if (!lines.length) summary.innerHTML = '<span>Ei viivoja. Piirrä ensimmäinen vetämällä kaaviossa.</span>';
@@ -4229,7 +4259,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '255'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '257'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
@@ -4271,6 +4301,25 @@ const XLS = (() => {
       catch (err) { if (!err || err.code !== 'declined') { out.hidden = false; out.value = txt; msg.textContent = 'Lataus ei onnistunut. Kopioi alla oleva teksti.'; } }
     }
   });
+  // Virheen sattuessa käyttäjä näkee huomautuksen ja pääsee suoraan ilmoittamaan ongelmasta (enintään kerran minuutissa).
+  // Automaattinen lähetys: vain tekniset tiedot (versio, virhe, kohta koodissa, viimeiset toiminnot, määrät), ei projektin
+  // nimiä eikä sisältöä. Oletuksena pois; päätetään ennen pilottia ja kerrotaan tietosuojaselosteessa.
+  const DIAG_REMOTE = window.__diagRemote === true;
+  let diagShownAt = 0; const diagSent = new Set();
+  function diagRemote(e) {
+    if (!DIAG_REMOTE || !e || !db || dbState !== 'ok') return;
+    const key = e.s + '|' + e.m + '|' + e.at; if (diagSent.has(key) || diagSent.size > 50) return; diagSent.add(key);
+    const rec = { app: 'paikka-aikakaavio', build: APP_BUILD, time: e.t, message: e.m, at: e.at, stack: e.stack, view: view, ua: navigator.userAgent, lastActions: actLog.slice(-15),
+      counts: { lines: lines.length, locations: LOCS.length, trades: TRADES.length, deps: deps.length, groups: groups.length } };
+    try { const r = db.doc('diag/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)).set(rec); if (r && r.catch) r.catch(() => { }); } catch (err) { }
+  }
+  function diagNotice() {
+    const now = Date.now(); if (now - diagShownAt < 60000) return; diagShownAt = now;
+    toast('Ohjelmassa tapahtui virhe. Jos jokin näyttää väärältä, kumoa viimeisin toiminto tai lataa sivu uudelleen. <button type="button" id="diagReport">Ilmoita ongelma</button>');
+  }
+  window.__diag.listeners.push(e => { diagRemote(e); diagNotice(); });
+  if (window.__diag.errs.some(e => e.s === window.__diag.session)) diagNotice(); // käynnistyksen aikana sattunut virhe
+  document.addEventListener('click', e => { if (e.target && e.target.id === 'diagReport') { const t = document.getElementById('toast'); if (t) t.hidden = true; bugBox.classList.add('on'); bugBox.querySelector('#bugDesc').focus(); } });
   window.__bugReport = bugReport; window.__migr = { list: MIGRATIONS, run: migrateState, schema: SCHEMA };
   function renderSub() {
     document.getElementById('subline').textContent = projName + ' · alku ' + fmtMs(isoMs(CAL.start)) + (CAL.hol ? ', suomalaiset pyhät' : ', ei pyhiä') + (CAL.ex.length ? ', ' + CAL.ex.length + ' poikkeusta' : '') + '.';
