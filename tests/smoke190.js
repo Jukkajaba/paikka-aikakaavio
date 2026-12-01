@@ -1,0 +1,107 @@
+// PILOTTIPOLKU: pilottiasiakkaan tavallinen työnkulku alusta loppuun käyttöliittymän kautta (hiiri ja näppäimistö):
+// uusi projekti, sijainnit, määräluettelon tuonti, piirto, siirto, riippuvuus, kumoa, näkymät, kriittinen polku,
+// tulostus sekä tallennus ja uudelleenavaus. Jos tämä testi ei mene läpi, pilottiversiota ei julkaista.
+const { chromium } = require('playwright');
+const stub = () => {
+  const KEY = 'stubdb'; const load = () => JSON.parse(localStorage.getItem(KEY) || '{}'); const save = o => localStorage.setItem(KEY, JSON.stringify(o));
+  const subs = []; const notify = () => subs.forEach(f => f());
+  const snapDocs = () => { const o = load(); return Object.keys(o).filter(k => k.startsWith('projects/')).map(k => ({ id: k.split('/')[1], data: () => o[k] })).sort((a, b) => String(b.data().updated).localeCompare(String(a.data().updated))); };
+  const db = { doc: p => ({ set: async d => { const o = load(); o[p] = JSON.parse(JSON.stringify(d)); save(o); setTimeout(notify, 0); }, get: async () => ({ exists: !!load()[p], data: () => load()[p] }), delete: async () => { const o = load(); delete o[p]; save(o); setTimeout(notify, 0); } }),
+    collection: p => { const q = { orderBy: () => q, limit: () => q, onSnapshot: (next) => { const f = () => { const d = snapDocs(); next({ docs: d, size: d.length, empty: !d.length }); }; subs.push(f); setTimeout(f, 0); return () => { }; } }; return q; } };
+  window.claude = { use: async n => n === 'db' ? db : n === 'downloads' ? { save: async () => ({ status: 'saved' }) } : null };
+};
+(async () => {
+  let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); } else console.log('ok  ', m); };
+  const b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1500, height: 1000 } }); await ctx.addInitScript(stub);
+  const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
+  const url = 'file://' + process.cwd() + '/aikataulun-piirtoprototyyppi.html';
+  await p.goto(url); await p.waitForSelector('#chart'); await p.waitForTimeout(700);
+  const A = (f, a) => p.evaluate(f, a);
+  const lineBy = name => A(n => { const a = __aik(), l = a.lines.find(q => a.trade(q.trade).name === n); return l ? { id: l.id, start: l.start, tasks: a.tasks(l).map(t => ({ s: t.s, e: t.e, loc: t.locId })) } : null; }, name);
+  // näkyvä piste viivan rungosta (ei toisen elementin alla)
+  const ptOn = id => A(id => { const e = document.querySelector('#chart path[data-role="body"][data-id="' + id + '"]'); if (!e) return null; const L = e.getTotalLength(), m = e.getScreenCTM(); for (let f = 0.3; f < 0.95; f += 0.05) { const q = e.getPointAtLength(L * f), x = q.x * m.a + m.e, y = q.y * m.d + m.f; if (document.elementFromPoint(x, y) === e) return { x, y }; } return null; }, id);
+  const drag = async (from, to, mod) => { if (mod) await p.keyboard.down(mod); await p.mouse.move(from.x, from.y); await p.mouse.down(); await p.mouse.move(to.x, to.y, { steps: 10 }); await p.mouse.up(); if (mod) await p.keyboard.up(mod); await p.waitForTimeout(300); };
+
+  // 1. Uusi tyhjä projekti
+  await p.click('#projBtn'); await p.click('[data-pj=new]'); await p.click('[data-pj=newblank]'); await p.waitForTimeout(500);
+  ok(await A(() => __aik().lines.length === 0 && __aik().LOCS.length === 0), '1. uusi tyhjä projekti');
+
+  // 2. Sijainnit generaattorilla: 1 talo, 1 rappu, 4 kerrosta
+  await p.click('[data-ptog=locs]'); await p.waitForTimeout(200); await p.click('#locCard summary');
+  for (const [k, v] of [['tl', 1], ['rp', 1], ['kr', 4], ['as', 0]]) await p.fill('[data-ld=' + k + ']', String(v));
+  await p.click('[data-act="locgen"][data-mode="replace"]'); await p.waitForTimeout(300);
+  ok((await A(() => __aik().LOCS.map(l => l.name).join())) === 'Kerros 1,Kerros 2,Kerros 3,Kerros 4', '2. sijainnit luotu');
+  await p.click('[data-close=locs]').catch(() => { });
+
+  // 3. Määräluettelon tuonti liittämällä
+  await p.click('#impBtn');
+  await p.fill('#impTxt', 'Littera\tSuorite\tMäärä\tYksikkö\tKerros 1\tKerros 2\tKerros 3\tKerros 4\n1\tRunko\t\t\t\t\t\t\n1.1\tVäliseinärunko\t400\tm2\t100\t100\t100\t100\n1.2\tLevytys\t800\tm2\t200\t200\t200\t200\n1.3\tTasoitus\t800\tm2\t200\t200\t200\t200');
+  await p.click('#impParse'); await p.waitForTimeout(200); await p.click('#impGo'); await p.waitForTimeout(400);
+  const imp = await A(() => { const a = __aik(); return a.lines.map(l => a.trade(l.trade).name + ':' + a.tasks(l).length + ':' + a.totalQty(l)).join('|'); });
+  ok(imp === 'Väliseinärunko:4:400|Levytys:4:800|Tasoitus:4:800', '3. määräluettelo tuotu: ' + imp);
+  ok(await p.locator('#chart path[data-role="body"]').count() >= 3, '3. viivat näkyvät paikka-aikakaaviossa');
+
+  // 4. Viivan piirto hiirellä: piirtotila päälle kynästä ja veto tyhjään kohtaan
+  const n0 = await A(() => __aik().lines.length);
+  await p.click('#cDraw'); ok(await p.getAttribute('#cDraw', 'aria-pressed') === 'true', '4. piirtotila päälle');
+  const area = await A(() => { const w = document.getElementById('chartWrap').getBoundingClientRect(), c = document.getElementById('chart'), m = c.getScreenCTM(), bodies = [...c.querySelectorAll('path[data-role="body"]')].map(e => e.getBoundingClientRect()); const right = Math.max(...bodies.map(r => r.right)); return { x0: Math.min(right + 60, w.right - 120), x1: Math.min(right + 160, w.right - 20), y0: Math.max(...bodies.map(r => r.top).concat([w.top])) + 10, y1: Math.min(Math.max(...bodies.map(r => r.bottom)), w.bottom - 20) }; });
+  await drag({ x: area.x0, y: area.y0 }, { x: area.x1, y: area.y1 });
+  ok(await A(() => __aik().lines.length) === n0 + 1, '4. uusi viiva piirretty');
+  await p.click('#cDraw'); await p.keyboard.press('Escape');
+
+  // 5. Viivan siirto vetämällä myöhemmäksi
+  const lev0 = await lineBy('Levytys'); let pt = await ptOn(lev0.id);
+  ok(!!pt, '5. levytyksen viiva löytyy kaaviosta');
+  if (pt) { await drag(pt, { x: pt.x + 120, y: pt.y }); }
+  const lev1 = await lineBy('Levytys'); ok(lev1.start > lev0.start, '5. levytys siirtyi myöhemmäksi: ' + lev0.start + ' → ' + lev1.start);
+
+  // 6. Riippuvuus Ctrl-vedolla: väliseinärunko → tasoitus
+  const d0 = await A(() => __aik().deps.length), run = await lineBy('Väliseinärunko'), tas = await lineBy('Tasoitus');
+  const pr = await ptOn(run.id), pt2 = await ptOn(tas.id);
+  if (pr && pt2) await drag(pr, pt2, 'Control');
+  ok(await A(() => __aik().deps.length) === d0 + 1, '6. riippuvuus luotu Ctrl-vedolla');
+
+  // 7. Edeltäjän siirto työntää seuraajaa
+  const tas0 = await lineBy('Tasoitus'), pr2 = await ptOn(run.id);
+  if (pr2) await drag(pr2, { x: pr2.x + 900, y: pr2.y });
+  const run2 = await lineBy('Väliseinärunko'), tas1 = await lineBy('Tasoitus');
+  ok(run2.start > run.start, '7. runko siirtyi: ' + run.start + ' → ' + run2.start);
+  const viol = await A(() => { const a = __aik(); return a.deps.filter(d => { const la = a.lines.find(l => l.id === d.a.l), lb = a.lines.find(l => l.id === d.b.l); if (!la || !lb) return false; const ta = a.tasks(la), tb = a.tasks(lb); const ea = d.a.loc ? (ta.find(t => t.locId === d.a.loc) || {}).e : Math.max(...ta.map(t => t.e)); const sb = d.b.loc ? (tb.find(t => t.locId === d.b.loc) || {}).s : tb[0].s; return sb + 1e-6 < ea + (d.lag || 0); }).length; });
+  const lastS = t => Math.max(...t.tasks.map(k => k.s));
+  ok(viol === 0 && lastS(tas1) > lastS(tas0), '7. riippuvuus työnsi seuraajaa eikä seuraaja ala ennen edeltäjän loppua (tasoitus viimeinen alku ' + lastS(tas0) + ' → ' + lastS(tas1) + ')');
+
+  // 8. Kumoa palauttaa edellisen tilan
+  await p.click('#undo'); await p.waitForTimeout(300);
+  ok((await lineBy('Väliseinärunko')).start === run.start, '8. kumoa palautti rungon paikan');
+
+  // 9. Näkymät: Gantt, tahti ja takaisin
+  const nl = await A(() => __aik().lines.length);
+  await p.click('#vGantt'); await p.waitForTimeout(500);
+  ok(await A(() => __aik().gRows.length) >= nl && await p.locator('#gantt rect').count() > 0, '9. Gantt näyttää tehtävät');
+  await p.click('#vTakt'); await p.waitForTimeout(500);
+  ok(await p.locator('#taktR .tkb').count() >= 12, '9. tahtinäkymä näyttää laatikot');
+  await p.click('#vFlow'); await p.waitForTimeout(400);
+  ok(await p.locator('#chart path[data-role="body"]').count() >= nl, '9. takaisin paikka-aikakaavioon');
+
+  // 10. Kriittinen polku
+  await p.click('#cpBtn'); await p.waitForTimeout(400);
+  const cp = await A(() => __aik().cpm()); ok(cp && cp.crit >= 1, '10. kriittinen polku laskettu: ' + JSON.stringify(cp && { n: cp.n, crit: cp.crit }));
+
+  // 11. Tulostus: valikko aukeaa ja tuloste sisältää aikataulun, PDF syntyy
+  await p.click('#prtBtn'); ok(await p.locator('#prtPop').isVisible(), '11. tulostusvalikko aukeaa'); await p.keyboard.press('Escape');
+  const doc = await A(() => __aik().prtDoc('A4', false));
+  ok(/Paikka-aikakaavio/.test(doc) && /Sivu 1 \//.test(doc), '11. tulostusdokumentti muodostuu');
+  { const q = await b.newPage(); await q.setContent(doc); await q.waitForTimeout(200); const buf = await q.pdf({ preferCSSPageSize: true, printBackground: true }); await q.close(); ok(buf.length > 5000, '11. PDF syntyy (' + buf.length + ' tavua)'); }
+
+  // 12. Tallennus ja uudelleenavaus: kaikki säilyy
+  const snap = await A(() => { const a = __aik(); return JSON.stringify({ l: a.lines.map(l => [a.trade(l.trade).name, l.start, a.tasks(l).length]), d: a.deps.length, loc: a.LOCS.map(x => x.name) }); });
+  await p.click('#saveBtn').catch(() => { }); await p.waitForTimeout(800);
+  await p.reload(); await p.waitForSelector('#chart'); await p.waitForTimeout(1200);
+  const snap2 = await A(() => { const a = __aik(); return JSON.stringify({ l: a.lines.map(l => [a.trade(l.trade).name, l.start, a.tasks(l).length]), d: a.deps.length, loc: a.LOCS.map(x => x.name) }); });
+  ok(snap2 === snap, '12. projekti avautuu samana uudelleenlatauksen jälkeen' + (snap2 === snap ? '' : ': ' + snap + ' ≠ ' + snap2));
+
+  // 13. Ei virheitä koko polun aikana
+  ok(errs.length === 0, '13. ei sivun virheitä ' + errs.join('|'));
+  ok(await A(() => window.__diag.errs.length) === 0, '13. ei kirjattuja virheitä ' + JSON.stringify(await A(() => window.__diag.errs.map(e => e.m))));
+  console.log(fail ? 'EPÄONNISTUI ' + fail : 'OK'); await b.close(); process.exit(fail ? 1 : 0);
+})();
