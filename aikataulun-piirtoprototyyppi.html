@@ -224,6 +224,10 @@ summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 2px 0 
 .gplus.small { width: 20px; height: 20px; font-size: 14px; }
 #ganttWrap[hidden], .chips[hidden] { display: none; }
 #ganttHead { display: block; }
+#ganttHist { display: block; border-top: 1px solid var(--grid2); }
+#ganttHist[hidden], #taktHist[hidden] { display: none; }
+#taktHist{display:flex;border:1px solid var(--grid2);border-top:0;border-radius:0 0 6px 6px;background:var(--panel);overflow:hidden}#taktHL{flex:none;display:block}#taktHRw{flex:1;overflow:hidden}#taktHR{display:block}
+#taktWrap.hb #taktBox{border-radius:6px 6px 0 0}
 #chartH { overflow-x: auto; overflow-y: hidden; height: 16px; margin-top: 4px; }
 #chartH[hidden] { display: none; }
 #chartHi { height: 1px; }
@@ -285,6 +289,7 @@ body.ctrl-held #chart [data-role="depend"], body.ctrl-held #gantt [data-gr="gdep
   #welcome .wg .msg{font-size:12.5px;opacity:.8;min-height:1.3em}
   #welcome .rc{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--grid2);font-size:13px}
   .tkctl{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:4px 2px 8px;font-size:13px}
+  #taktWrap.hb #taktBox{max-height:calc(100vh - 300px)}
   #taktBox{display:flex;overflow:auto;max-height:calc(100vh - 210px);border:1px solid var(--grid2);border-radius:6px;background:var(--panel)}
   #taktL{position:sticky;left:0;z-index:2;flex:none;background:var(--panel)}#taktR{flex:none}
   #taktR .tkb{cursor:grab;touch-action:none}#taktR .tkb:hover{stroke-width:2}#taktR .tkh{cursor:ew-resize;touch-action:none}
@@ -339,8 +344,8 @@ body.ctrl-held #chart [data-role="depend"], body.ctrl-held #gantt [data-gr="gdep
   <div class="stage" id="stage">
     <div id="welcome" role="dialog" aria-label="Aloita"></div>
     <section class="card" id="chartWrap"><div class="cbar" id="cbar"><div class="ptog" id="ptog" role="group" aria-label="Paneelit"></div><div class="cview" id="cview"><span id="cZoom" class="cz"><label class="tgt">Näkyvillä vk <input id="gVis" type="number" min="4" max="260" step="1" value="26" style="width:56px"></label><span class="tgt" title="Zoomaa aikaa (myös Ctrl + rullaus)"><button id="zOut" type="button" aria-label="Zoomaa ulos">−</button> <button id="zIn" type="button" aria-label="Zoomaa sisään">+</button> <button id="zFit" type="button" title="Näytä koko projekti">Koko</button></span><label class="tgt">Rivit <select id="rowSel"><option value="c">Tiivis</option><option value="n">Normaali</option><option value="w">Väljä</option></select></label></span><span class="fltwrap" id="prtWrap"><button id="prtBtn" type="button" class="chip" aria-haspopup="true" aria-expanded="false" aria-controls="prtPop" title="Tulosta nykyinen näkymä">Tulosta ▾</button><div id="prtPop" class="fltpop" role="dialog" aria-label="Tulostus" hidden style="width:290px"><div class="row" style="border-top:0;padding-top:0"><label for="prtPaper">Paperi</label><select id="prtPaper"><option value="A4">A4 vaaka</option><option value="A3">A3 vaaka</option></select></div><div class="row" style="border-top:0;padding-top:0"><label for="prtFit" style="flex:1">Sovita sivulle</label><input id="prtFit" type="checkbox"></div><div class="row" style="border-top:0;padding-top:0"><label for="prtBot" style="flex:1">Alakalenteri</label><input id="prtBot" type="checkbox" checked></div><div class="row" style="border-top:0;padding-top:0"><label for="prtDeps" style="flex:1">Riippuvuusnuolet</label><input id="prtDeps" type="checkbox"></div><div class="row" style="border-top:0;padding-top:0"><label for="prtWarn" style="flex:1">Huomiot (työjärjestys)</label><input id="prtWarn" type="checkbox"></div><p class="ok hlp" id="prtHint" style="margin:6px 0"></p><div class="fltact"><button id="prtGo" type="button">Tulosta</button><button id="prtDl" type="button">Lataa tiedostona</button></div></div></span><button id="helpBtn" type="button" class="chip" aria-pressed="false" title="Näytä tai piilota ohjetekstit">Ohje</button></div></div><div class="gadd"><button id="cDraw" type="button" class="gplus big" aria-pressed="false" title="Piirtotila: kun päällä, vedä kaavioon uusi tehtävä. Muuten veto siirtää aikajanaa." aria-label="Piirtotila"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></div><svg id="chart" role="group" aria-label="Paikka-aikakaavio"></svg><div id="chartH" title="Vierittää aikaa vaakasuunnassa"><div id="chartHi"></div></div></section>
-    <section class="card" id="taktWrap" hidden><div class="tkctl"><button id="tDraw" type="button" class="gplus big" aria-pressed="false" title="Piirtotila: kun päällä, vedä tyhjästä kohdasta uusi tehtävä. Muuten veto siirtää näkymää." aria-label="Piirtotila"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button><label>Zoomaus <button id="tkOut" title="Loitonna (Ctrl + rullaus)">−</button><button id="tkIn" title="Lähennä (Ctrl + rullaus)">+</button><button id="tkFit" title="Sovita koko aikajana näkyviin">Koko</button></label><label>Viikon leveys <select id="tkZoom"><option value="30">kapea</option><option value="46">pieni</option><option value="70" selected>normaali</option><option value="100">leveä</option><option value="150">erittäin leveä</option></select></label><label>Rivikorkeus <select id="tkRow"><option value="30">matala</option><option value="44" selected>normaali</option><option value="62">korkea</option></select></label><label title="Asettaa kaikille tehtäville (tai Ctrl-valituille junille) saman ajan sijainnissa: viive 0, omat sijaintikestot ja kokonaiskeston ohjaus pois">Tasaa <input id="tkEqN" type="number" min="0.5" max="60" step="0.5" value="5" style="width:56px"> pv/sij. <button id="tkEq" type="button">Tasaa</button></label><button id="tkPlan" title="Kirjaa kaikille vielä kirjaamattomille laatikoille suunnitelman mukainen valmiusaste tilannepäivään; korjaa poikkeukset käsin">Kirjaa suunnitelman mukaan</button><span class="ok" id="tkNote"></span></div><div id="taktBox"><svg id="taktL" aria-hidden="true"></svg><svg id="taktR" role="img" aria-label="Tahtiaikataulu"></svg></div></section>
-    <section class="card" id="ganttWrap" hidden><div class="gadd"><button id="gAddTask" type="button" class="gplus big" title="Lisää tehtävä ilman sijaintia" aria-label="Lisää tehtävä">+</button><button id="gAddSub" type="button" class="gplus small" title="Lisää alatehtävä valitun rivin alle" aria-label="Lisää alatehtävä">+</button><button id="gAddGrp" type="button" style="display:none" aria-hidden="true" tabindex="-1" title="Luo ylätehtävä valitun rivin alapuolelle">+</button></div><svg id="ganttHead" aria-hidden="true"></svg><div id="ganttScroll"><div id="ganttSpacer"><svg id="gantt" role="group" aria-label="Gantt-näkymä"></svg></div></div><div id="ganttH" title="Vierittää aikaa vaakasuunnassa"><div id="ganttHi"></div></div></section>
+    <section class="card" id="taktWrap" hidden><div class="tkctl"><button id="tDraw" type="button" class="gplus big" aria-pressed="false" title="Piirtotila: kun päällä, vedä tyhjästä kohdasta uusi tehtävä. Muuten veto siirtää näkymää." aria-label="Piirtotila"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button><label>Zoomaus <button id="tkOut" title="Loitonna (Ctrl + rullaus)">−</button><button id="tkIn" title="Lähennä (Ctrl + rullaus)">+</button><button id="tkFit" title="Sovita koko aikajana näkyviin">Koko</button></label><label>Viikon leveys <select id="tkZoom"><option value="30">kapea</option><option value="46">pieni</option><option value="70" selected>normaali</option><option value="100">leveä</option><option value="150">erittäin leveä</option></select></label><label>Rivikorkeus <select id="tkRow"><option value="30">matala</option><option value="44" selected>normaali</option><option value="62">korkea</option></select></label><label title="Asettaa kaikille tehtäville (tai Ctrl-valituille junille) saman ajan sijainnissa: viive 0, omat sijaintikestot ja kokonaiskeston ohjaus pois">Tasaa <input id="tkEqN" type="number" min="0.5" max="60" step="0.5" value="5" style="width:56px"> pv/sij. <button id="tkEq" type="button">Tasaa</button></label><button id="tkPlan" title="Kirjaa kaikille vielä kirjaamattomille laatikoille suunnitelman mukainen valmiusaste tilannepäivään; korjaa poikkeukset käsin">Kirjaa suunnitelman mukaan</button><span class="ok" id="tkNote"></span></div><div id="taktBox"><svg id="taktL" aria-hidden="true"></svg><svg id="taktR" role="img" aria-label="Tahtiaikataulu"></svg></div><div id="taktHist" hidden><svg id="taktHL" aria-hidden="true"></svg><div id="taktHRw"><svg id="taktHR" aria-hidden="true"></svg></div></div></section>
+    <section class="card" id="ganttWrap" hidden><div class="gadd"><button id="gAddTask" type="button" class="gplus big" title="Lisää tehtävä ilman sijaintia" aria-label="Lisää tehtävä">+</button><button id="gAddSub" type="button" class="gplus small" title="Lisää alatehtävä valitun rivin alle" aria-label="Lisää alatehtävä">+</button><button id="gAddGrp" type="button" style="display:none" aria-hidden="true" tabindex="-1" title="Luo ylätehtävä valitun rivin alapuolelle">+</button></div><svg id="ganttHead" aria-hidden="true"></svg><div id="ganttScroll"><div id="ganttSpacer"><svg id="gantt" role="group" aria-label="Gantt-näkymä"></svg></div></div><svg id="ganttHist" aria-hidden="true" hidden></svg><div id="ganttH" title="Vierittää aikaa vaakasuunnassa"><div id="ganttHi"></div></div></section>
     <section class="fp" data-p="panel" hidden><div class="fp-bar"><span>Tehtävä</span><button type="button" data-close="panel" aria-label="Piilota paneeli Tehtävä">×</button></div><div class="fp-body" id="panel"></div></section>
     <section class="fp" data-p="list" hidden><div class="fp-bar"><span>Työvaiheet</span><button type="button" data-close="list" aria-label="Piilota paneeli Työvaiheet">×</button></div><div class="fp-body" id="listCard"></div></section>
     <section class="fp" data-p="notes" hidden><div class="fp-bar"><span>Huomiot</span><button type="button" data-close="notes" aria-label="Piilota paneeli Huomiot">×</button></div><div class="fp-body" id="notes"></div></section>
@@ -1392,6 +1397,7 @@ const XLS = (() => {
   function render() { gDimOn = false; if (view === 'gantt') { gDim = readDim(); gDimOn = true; } gNormGroups(); { const sl = byId(selId); if (sl && !sl.flat && trade(sl.trade)) drawTrade = sl.trade; } PH('start'); try { renderResPanel(); } catch (err) { } _tc = new Map(); const _t0 = performance.now(); try { renderInner(); } finally { _tc = null; gDimOn = false; window.__rms = Math.round(performance.now() - _t0); } try { panel.querySelectorAll('[data-partial]').forEach(x => { x.indeterminate = true; }); } catch (err) { } PH('end'); refreshLvl(); try { renderWelcome(); } catch (err) { } const w = window.__ph; if (w) w.n = (w.n || 0) + 1; const dc = document.getElementById('depClear'); if (dc) dc.disabled = !deps.length; }
   let lcache = new Map();
   let chartStale = false;
+  let HST = null; // viimeisin resurssihistogrammi (Gantt- ja tahtinäkymän kuvaaja)
   let hidCache = null; // vedon aikana piilossa olevan paikka-aikakaavion luvut (resurssit, huomiot) käytetään edellisestä päivityksestä
   function renderInner() {
     if (needRoom) { needRoom = false; gEnsureRoom(); }
@@ -1421,6 +1427,7 @@ const XLS = (() => {
     PH('buildsvg'); const vio = hidDrag ? hidCache.vio : violations(lines); PH('violations'); PH('hist');
     const peak = hidDrag ? hidCache.peak : hist.reduce((m, a) => Math.max(m, a.reduce((s, x) => s + x.crew, 0)), 0), peakP = hidDrag ? hidCache.peakP : hRes === RES[0].id || RES.length < 2 ? peak : histogram(lines, RES[0].id).reduce((m, a) => Math.max(m, a.reduce((s, x) => s + x.crew, 0)), 0);
     if (!hidDrag) hidCache = { hRes: hRes, nl: lines.length, hist: hist, vio: vio, peak: peak, peakP: peakP };
+    HST = { hist: hist, peak: peak, hr: hr, main: hRes === RES[0].id, big: histN > 15000 || (!!drag && histN > 3000) };
     // Piilossa olevaa paikka-aikakaaviota ei rakenneta, kun Gantt tai tahti on näkyvissä: se olisi noin puolet päivityksen ajasta.
     // Kaavio rakennetaan, kun paikka-aikakaavio avataan (setView kutsuu render). Yhteenvedon huippuväki ja huomiot lasketaan aina.
     const chartOn = view !== 'gantt' && view !== 'takt';
@@ -2031,6 +2038,33 @@ const XLS = (() => {
     const html = buildPrintDoc(document.getElementById('prtPaper').value, true, prtOpts()), fn = (projName || 'aikataulu').replace(/[^\wåäöÅÄÖ-]+/g, '_') + (view === 'gantt' ? '-gantt' : view === 'takt' ? '-tahti' : '-paikka-aika') + '.html'; prtOpen(false);
     try { if (dl) await dl.save({ filename: fn, data: html }); else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = fn; document.body.appendChild(a); a.click(); a.remove(); } toast('Tiedosto ladattu: avaa se selaimessa ja valitse Tulosta.'); } catch (err) { toast('Lataus ei onnistunut'); }
   });
+  // Resurssikuvaaja Gantt- ja tahtinäkymän alla: sama pinottu kuvaaja kuin paikka-aikakaaviossa, oman aika-akselin X/XE mukaan
+  const HB_H = 64, HB_T = 16, HB_TOT = HB_T + HB_H + 6;
+  function histBand(X, XE, x0, x1, labX, clipId) {
+    const hs = HST; if (!hs) return null; const hist = hs.hist, peak = hs.peak, hr = hs.hr, base = HB_T + HB_H;
+    const yMax = Math.ceil(Math.max(peak, hs.main ? 10 : 2) / 5) * 5, sc = HB_H / yMax, gstep = yMax <= 5 ? 1 : yMax <= 10 ? 5 : yMax <= 100 ? 10 : niceStep(yMax / 8), b = [], lab = [];
+    for (let g = 0; g <= yMax; g += gstep) { const gy = base - g * sc; b.push('<line x1="' + x0 + '" x2="' + x1 + '" y1="' + gy + '" y2="' + gy + '" stroke="var(--grid2)" stroke-width="' + (g === 0 ? 1 : .6) + '"/>'); lab.push('<text class="ax" x="' + labX + '" y="' + (gy + 4) + '" text-anchor="end">' + g + '</text>'); }
+    lab.push('<text class="ax" x="' + labX + '" y="' + (HB_T - 5) + '" text-anchor="end">' + esc(hr.unit) + '</text>');
+    let peakDay = -1, runKey = null, runStart = 0;
+    const flushRun = (d0, d1, arr) => { const xa = X(d0), xb = XE(d1); if (xb < x0 - 2 || xa > x1 + 2) return; let acc = 0; arr.forEach(x => { const h = x.crew * sc; b.push('<rect x="' + xa.toFixed(2) + '" y="' + (base - acc - h).toFixed(2) + '" width="' + Math.max(1, xb - xa - .5).toFixed(2) + '" height="' + h.toFixed(2) + '" fill="' + colorOf(x.trade) + '" opacity=".85" shape-rendering="crispEdges"/>'); acc += h; }); };
+    if (hs.big) {
+      let dstr = 'M' + X(0).toFixed(1) + ' ' + base;
+      hist.forEach((arr, d) => { let sum = 0; arr.forEach(x => { sum += x.crew; }); if (sum === peak && peakDay < 0 && peak > 0) peakDay = d; const yy = (base - sum * sc).toFixed(1); dstr += 'L' + X(d).toFixed(1) + ' ' + yy + 'L' + XE(d + 1).toFixed(1) + ' ' + yy; });
+      b.push('<path d="' + dstr + 'L' + XE(hist.length).toFixed(1) + ' ' + base + 'Z" fill="var(--grid2)" opacity=".75"/>');
+    } else hist.forEach((arr, d) => {
+      let sum = 0; arr.forEach(x => { sum += x.crew; }); if (sum === peak && peakDay < 0 && peak > 0) peakDay = d;
+      const key = arr.map(x => x.id + ':' + x.crew).join(',');
+      if (d === 0) { runKey = key; runStart = 0; } else if (key !== runKey) { flushRun(runStart, d, hist[d - 1]); runKey = key; runStart = d; }
+      if (d === hist.length - 1) flushRun(runStart, d + 1, arr);
+    });
+    if (peakDay >= 0) { const px = clamp(X(peakDay), x0 + 30, x1 - 30); b.push('<text class="lbl" x="' + px + '" y="' + (base - peak * sc - 4) + '" text-anchor="middle" style="fill:var(--ink)">huippu ' + peak + ' ' + esc(hr.unit) + '</text>'); }
+    return { body: '<clipPath id="' + clipId + '"><rect x="' + x0 + '" y="0" width="' + Math.max(0, x1 - x0) + '" height="' + (base + 2) + '"/></clipPath><g clip-path="url(#' + clipId + ')">' + b.join('') + '</g>', lab: lab.join('') };
+  }
+  function drawGanttHist(W, LEFT, RIGHT, X, XE) {
+    const el = document.getElementById('ganttHist'), hb = resOn && !gPrintW && HST ? histBand(X, XE, LEFT, W - RIGHT, LEFT - 8, 'hbcg') : null;
+    if (!hb) { el.toggleAttribute('hidden', true); return 0; }
+    el.toggleAttribute('hidden', false); el.setAttribute('width', W); el.setAttribute('height', HB_TOT); el.setAttribute('viewBox', '0 0 ' + W + ' ' + HB_TOT); el.innerHTML = hb.body + hb.lab; return HB_TOT;
+  }
   function renderGantt() {
     if (view !== 'gantt') return;
     gRows = buildGanttRows();
@@ -2062,7 +2096,8 @@ const XLS = (() => {
     if (CAL.ax !== 'wd') hp.push('<text class="ax" x="' + (LEFT + 3) + '" y="11">' + axUnit() + '</text>');
     hp.push('<line x1="0" x2="' + W + '" y1="' + (HEAD - .5) + '" y2="' + (HEAD - .5) + '" stroke="var(--grid2)"/>');
     gHead.setAttribute('width', W); gHead.setAttribute('height', HEAD); gHead.setAttribute('viewBox', '0 0 ' + W + ' ' + HEAD); gHead.innerHTML = hp.join('');
-    gScroll.style.maxHeight = Math.max(gFit ? 260 : 420, Math.round(window.innerHeight - D.top - 52)) + 'px';
+    const hbH = drawGanttHist(W, LEFT, RIGHT, X, XE);
+    gScroll.style.maxHeight = Math.max(gFit ? 260 : 420, Math.round(window.innerHeight - D.top - 52 - hbH)) + 'px';
     gSpacer.style.height = Math.max(gRows.length, 2) * rowH + 'px';
     drawGanttBody();
   }
@@ -2435,7 +2470,7 @@ const XLS = (() => {
   }
   resCard.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-ract]'); if (!b || b.tagName === 'SELECT') return; const a = b.dataset.ract;
-    if (a === 'graph') { resMode = resOn ? 'off' : 'on'; try { localStorage.setItem(RKEY, resMode); } catch (err) { } render(); return; }
+    if (a === 'graph') { resMode = resOn ? 'off' : 'on'; try { localStorage.setItem(RKEY, resMode); } catch (err) { } render(); renderResPanel(true); return; }
     if (a === 'add') {
       const nm = (resCard.querySelector('#rp-new').value || '').trim().slice(0, 24), un = ((resCard.querySelector('#rp-unit').value || 'kpl').trim() || 'kpl').slice(0, 6);
       if (!nm || RES.some(r => r.name.toLowerCase() === nm.toLowerCase())) return; pushUndo(snapshot()); const r = { id: uid('R'), name: nm, unit: un }; RES.push(r); render(); return; // kuvaaja jää nykyiselle resurssityypille (uusi tyyppi on tyhjä, kunnes sitä käytetään tehtävissä)
@@ -2967,6 +3002,16 @@ const XLS = (() => {
     const one = (ln, lc) => { const ts = tasks(ln), k = ts.find(x => x.locId === lc); return k ? ts.filter(x => x.gk === k.gk).map(x => ({ l: ln, k: x })) : []; };
     return one(l, locId);
   };
+  function drawTaktHist(W, LW, CL, X, XE) {
+    const box = document.getElementById('taktHist'), wrap = document.getElementById('taktWrap'), hb = resOn && !tkPrint && HST ? histBand(X, XE, 0, W, LW - 8, 'hbct') : null;
+    if (!hb) { box.hidden = true; wrap.classList.remove('hb'); return; }
+    const L = document.getElementById('taktHL'), R = document.getElementById('taktHR');
+    box.hidden = false; wrap.classList.add('hb');
+    L.setAttribute('width', LW); L.setAttribute('height', HB_TOT); L.setAttribute('viewBox', '0 0 ' + LW + ' ' + HB_TOT); L.innerHTML = hb.lab;
+    R.setAttribute('width', W); R.setAttribute('height', HB_TOT); R.setAttribute('viewBox', '0 0 ' + W + ' ' + HB_TOT); R.innerHTML = hb.body;
+    R.style.transform = 'translateX(' + (-document.getElementById('taktBox').scrollLeft) + 'px)';
+  }
+  document.getElementById('taktBox').addEventListener('scroll', () => { const R = document.getElementById('taktHR'); if (R) R.style.transform = 'translateX(' + (-document.getElementById('taktBox').scrollLeft) + 'px)'; });
   function renderTakt() {
     if (view !== 'takt') return;
     const n = LOCS.length, HEAD = CAL.ax === 'wd' ? 46 : 34, LW = 150, dayW = tkWk / calVpw(), CL = tkPrint ? tkPrint.cl : calLen(), W = Math.ceil(CL * dayW) + 16, bodyH = Math.max(1, n) * tkRowH, H = HEAD + bodyH;
@@ -3042,6 +3087,7 @@ const XLS = (() => {
     if (preview && drag && drag.type === 'draw' && drag.tk) tasks(preview).forEach(t => { if (t.loc < 0 || t.loc >= n) return; p.push('<rect x="' + X(t.s).toFixed(1) + '" y="' + (yOf(t.loc) + PADV) + '" width="' + Math.max(2, XE(t.e) - X(t.s)).toFixed(1) + '" height="' + (tkRowH - 2 * PADV) + '" fill="' + colorOf(preview.trade) + '" fill-opacity=".35" stroke="' + colorOf(preview.trade) + '" stroke-width="2" stroke-dasharray="6 4" pointer-events="none"/>'); });
     taktL.setAttribute('width', LW); taktL.setAttribute('height', H); taktL.setAttribute('viewBox', '0 0 ' + LW + ' ' + H); taktL.innerHTML = '<rect x="0" y="0" width="' + LW + '" height="' + HEAD + '" fill="var(--panel)"/>' + lp.join('') + '<line x1="' + (LW - .5) + '" x2="' + (LW - .5) + '" y1="0" y2="' + H + '" stroke="var(--grid2)"/>';
     taktR.setAttribute('width', W); taktR.setAttribute('height', H); taktR.setAttribute('viewBox', '0 0 ' + W + ' ' + H); taktR.innerHTML = hp.join('') + p.join('') + MSt.hit;
+    drawTaktHist(W, LW, CL, X, XE);
     document.getElementById('tkNote').textContent = cnt ? cnt + ' laatikkoa' + (lines.some(l => l.flat) ? ' · sijaintittomat tehtävät eivät näy tässä näkymässä' : '') : 'Ei sijaintitehtäviä. Vedä tyhjään kohtaan luodaksesi tehtävän.';
   }
   document.getElementById('tkPlan').addEventListener('click', () => {
@@ -4263,7 +4309,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '262'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '263'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
