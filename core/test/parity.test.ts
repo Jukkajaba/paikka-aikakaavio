@@ -31,7 +31,7 @@ function loadPrototype(): Proto {
       tasksCalc(l) { return tasksCalc(l); },
       totalQty(l) { return totalQty(l); },
     };`;
-  const ctx = vm.createContext({ console });
+  const ctx = vm.createContext({ console, TextEncoder, TextDecoder, URL, setTimeout, clearTimeout, atob, btoa, crypto: globalThis.crypto });
   vm.runInContext(code, ctx);
   return (ctx as unknown as { __proto: Proto }).__proto;
 }
