@@ -62,7 +62,14 @@ button:disabled { opacity: .45; cursor: default; }
 .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 8px 24px; }
 h1 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -.01em; }
 .sub { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
-.topr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 56px; }
+.topr { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.topr1 { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 32px; }
+.topacts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 8px; }
+.cbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 16px; margin: 10px 0 6px; }
+.cview { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; }
+.cz { display: contents; }
+.cz[hidden] { display: none; }
+#prtWrap .fltpop { left: auto; right: 0; }
 .savebox { display: flex; align-items: center; gap: 8px; }
 .summary { display: flex; flex-wrap: wrap; gap: 6px 16px; font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
 .summary b { color: var(--ink); font-weight: 500; }
@@ -114,7 +121,7 @@ body.help span.hlp { display: inline; }
 .fp { position: absolute; z-index: 10; width: 320px; max-width: calc(100% - 16px); max-height: min(72vh, 680px); display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--grid2); border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
 .fp[hidden] { display: none; }
 .fp-body > [hidden] { display: none; }
-.ptog .pgap { margin-left: 56px; }
+.ptog .pgap { margin-left: 28px; }
 .ptabs { display: flex; gap: 4px; padding: 6px 8px 0; border-bottom: 1px solid var(--grid); }
 .ptabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 4px 8px; font-size: 13px; color: var(--muted); cursor: pointer; }
 .ptabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
@@ -211,7 +218,6 @@ summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 2px 0 
 #ganttWrap { padding: 8px 6px; position: relative; }
 .gadd { position: absolute; left: 12px; top: 10px; z-index: 5; display: flex; align-items: center; gap: 6px; }
 .gplus { padding: 0; line-height: 1; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }
-#layBtn[hidden] { display: none; }
 #blCard [data-ml=edit][aria-pressed=true] { background: #ffe9b8; color: #3a2a00; border-color: #e0a93a; font-weight: 600; }
 .gplus[aria-pressed=true] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .gplus.big { width: 28px; height: 28px; font-size: 20px; }
@@ -302,20 +308,6 @@ body.ctrl-held #chart [data-role="depend"], body.ctrl-held #gantt [data-gr="gdep
   #impBox input.num{width:64px}#impBox .w{color:#b45309}#impBox .row2{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:4px 0}
 
 /* asettelun muokkaus */
-.lay-br { flex-basis: 100%; width: 100%; height: 0; }
-body.lay-edit .lay-br { height: 22px; border: 1px dashed var(--muted); border-radius: 4px; display: flex; align-items: center; font-size: 11px; color: var(--muted); padding: 0 8px; cursor: grab; }
-body.lay-edit .lay-br::before { content: "⏎ rivinvaihto (vedä roskaan poistaaksesi)"; }
-body.lay-edit [data-lay] { outline: 1px dashed var(--muted); outline-offset: 2px; cursor: grab; border-radius: 4px; }
-body.lay-edit [data-lay] * { pointer-events: none; }
-body.lay-edit [data-lay].lay-drag { opacity: .35; }
-body.lay-edit .lay-ins { box-shadow: -4px 0 0 0 var(--ink); }
-#layBar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 9999; width: min(980px, 96vw); background: var(--panel); color: var(--ink); border: 1px solid var(--muted); border-radius: 10px; box-shadow: 0 6px 28px rgba(0,0,0,.35); padding: 10px 12px; font-size: 12px; display: flex; flex-direction: column; gap: 8px; }
-#layBar[hidden] { display: none; }
-#layBar .lrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-#layTray { min-height: 34px; border: 1px dashed var(--muted); border-radius: 6px; padding: 6px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: 1 1 300px; }
-#layTray:empty::before { content: "Piilotetut napit: vedä tähän piilottaaksesi"; color: var(--muted); }
-#layTray.lay-over { background: rgba(127,127,127,.18); }
-#layOut { width: 100%; height: 90px; font: 11px/1.35 ui-monospace, monospace; background: var(--bg); color: var(--ink); border: 1px solid var(--muted); border-radius: 6px; padding: 6px; }
 </style>
 
 <div class="wrap">
@@ -324,7 +316,7 @@ body.lay-edit .lay-ins { box-shadow: -4px 0 0 0 var(--ink); }
       <h1>Paikka-aikakaavio</h1>
       <p class="sub" id="subline">Prototyyppi. Alku ma 4.1.2027, ei vapaapäiviä.</p>
     </div>
-    <div class="topr"><div class="savebox"><button id="saveBtn" type="button">Tallenna</button><span class="savestate" id="saveState" aria-live="polite"></span></div><div class="summary" id="summary" aria-live="polite"></div></div>
+    <div class="topr"><div class="topr1"><div class="savebox"><button id="saveBtn" type="button">Tallenna</button><span class="savestate" id="saveState" aria-live="polite"></span></div><div class="summary" id="summary" aria-live="polite"></div></div><div class="topacts" id="topacts"><button id="projBtn" type="button" class="chip" aria-pressed="false" title="Projektit-paneeli">Projektit</button><button id="impBtn" type="button" title="Tuo määräluettelo Excelistä (liittämällä)">Tuo määrät</button><button id="schBtn" type="button" title="Tuo aikataulu Excelistä/CSV:stä tai vie aikataulu taulukkona">Tuo/vie aikataulu</button><button id="undo" type="button">Kumoa</button><button id="bugBtn" type="button" title="Ilmoita ongelma tai virhe">Ilmoita ongelma</button></div></div>
   </header>
 
   <div class="toolbar">
@@ -334,25 +326,15 @@ body.lay-edit .lay-ins { box-shadow: -4px 0 0 0 var(--ink); }
       <label class="tgt" id="fCtl" title="Näytä sijainnit tiivistettynä: ylin taso = 1">Taso <select id="lvlSel"></select></label>
       <span class="fltwrap" id="fltWrap"><button id="fltBtn" type="button" class="chip" aria-haspopup="true" aria-expanded="false" aria-controls="fltPop">Näytä: Kaikki ▾</button><div id="fltPop" class="fltpop" role="dialog" aria-label="Rajaa näkyvät sijainnit" hidden><input id="fltQ" class="txt" type="search" placeholder="Hae sijaintia…" aria-label="Hae sijaintia" autocomplete="off"><div class="fltact"><button id="fltOnly" type="button">Vain hakutulokset</button><button id="fltAll" type="button">Näytä kaikki</button></div><div id="fltList" class="fltlist"></div></div></span>
       <span id="gCtl" hidden><label class="tgt">Ryhmittely <select id="gGroup"><option value="trade">Työlajin mukaan</option><option value="loc">Sijainnin mukaan</option></select></label></span>
-      <label class="tgt">Näkyvillä vk <input id="gVis" type="number" min="4" max="260" step="1" value="26" style="width:56px"></label>
-      <span class="tgt" title="Zoomaa aikaa (myös Ctrl + rullaus)"><button id="zOut" type="button" aria-label="Zoomaa ulos">−</button> <button id="zIn" type="button" aria-label="Zoomaa sisään">+</button> <button id="zFit" type="button" title="Näytä koko projekti">Koko</button></span>
-      <label class="tgt">Rivit <select id="rowSel"><option value="c">Tiivis</option><option value="n">Normaali</option><option value="w">Väljä</option></select></label>
-      <span class="fltwrap" id="prtWrap"><button id="prtBtn" type="button" class="chip" aria-haspopup="true" aria-expanded="false" aria-controls="prtPop" title="Tulosta nykyinen näkymä">Tulosta ▾</button><div id="prtPop" class="fltpop" role="dialog" aria-label="Tulostus" hidden style="width:290px"><div class="row" style="border-top:0;padding-top:0"><label for="prtPaper">Paperi</label><select id="prtPaper"><option value="A4">A4 vaaka</option><option value="A3">A3 vaaka</option></select></div><div class="row" style="border-top:0;padding-top:0"><label for="prtFit" style="flex:1">Sovita sivulle</label><input id="prtFit" type="checkbox"></div><div class="row" style="border-top:0;padding-top:0"><label for="prtBot" style="flex:1">Alakalenteri</label><input id="prtBot" type="checkbox" checked></div><div class="row" style="border-top:0;padding-top:0"><label for="prtDeps" style="flex:1">Riippuvuusnuolet</label><input id="prtDeps" type="checkbox"></div><div class="row" style="border-top:0;padding-top:0"><label for="prtWarn" style="flex:1">Huomiot (työjärjestys)</label><input id="prtWarn" type="checkbox"></div><p class="ok hlp" id="prtHint" style="margin:6px 0"></p><div class="fltact"><button id="prtGo" type="button">Tulosta</button><button id="prtDl" type="button">Lataa tiedostona</button></div></div></span>
-      <button id="helpBtn" type="button" class="chip" aria-pressed="false" title="Näytä tai piilota ohjetekstit">Ohje</button>
       <button id="fitBtn" type="button" class="chip" aria-pressed="false" title="Sovita näkymä koko näytön kokoiseksi: leveä asettelu ja kaavion korkeus ikkunan mukaan">Sovita näyttöön</button>
       <button id="depToggle" type="button" class="chip" aria-pressed="true">Riippuvuudet</button>
       <button id="resBtn" type="button" class="chip" aria-pressed="true" title="Resurssit-paneeli: resurssityypit, työlajien resurssit ja resurssikuvaaja">Resurssit</button>
       <button id="depRigid" type="button" title="Asettaa kaikki riippuvuudet seuraamaan edeltäjää myös aikaisemmaksi («Seuraa edeltäjää myös aikaisemmaksi»). Nykyiset ajat säilyvät: olemassa oleva väli muutetaan viiveeksi (Kumoa palauttaa)">Kaikki seuraa</button>
       <button id="depClear" type="button" title="Poistaa kaikki riippuvuudet (Kumoa palauttaa)">Poista riippuvuudet</button>
-      <button id="projBtn" type="button" class="chip" aria-pressed="false" title="Projektit-paneeli">Projektit</button>
-      <button id="impBtn" type="button" title="Tuo määräluettelo Excelistä (liittämällä)">Tuo määrät</button>
-      <button id="schBtn" type="button" title="Tuo aikataulu Excelistä/CSV:stä tai vie aikataulu taulukkona">Tuo/vie aikataulu</button>
-      <button id="undo" type="button">Kumoa</button>
-      <button id="bugBtn" type="button" title="Ilmoita ongelma tai virhe">Ilmoita ongelma</button>
     </div>
   </div>
   <p class="hint" id="hint">Piirrä: valitse työlaji ja vedä tyhjästä kohdasta kaaviossa. Siirrä: vedä viivaa. Venytä: vedä päätepistettä. Sijainnit, työlajit ja muut tiedot ovat paneeleissa: avaa ne Paneelit-painikkeilla, raahaa otsikosta minne tahansa kaavion päälle ja piilota ×-painikkeella. Riippuvuus: pidä Ctrl pohjassa ja vedä tehtävältä toiselle, niin edellinen työntää seuraavaa, ja viiveen voi asettaa Tehtävä-paneelissa. Shift + veto viivan päällä siirtää vain sitä tehtävää (sijaintia) ja sen jälkeisiä. Ctrl pohjassa nuolen vetäminen sivusuunnassa muuttaa viivettä ja pään pallon vetäminen siirtää riippuvuuden toiseen tehtävään. Delete poistaa valitun viivan tai riippuvuuden.</p>
-  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px"><div class="ptog" id="ptog" role="group" aria-label="Paneelit" style="flex:1 1 auto"></div><button id="layBtn" type="button" class="chip" hidden aria-pressed="false" title="Muokkaa nappien asettelua: raahaa nappeja, lisää rivinvaihtoja, piilota napit">Asettelu</button></div>
+  <div class="cbar"><div class="ptog" id="ptog" role="group" aria-label="Paneelit"></div><div class="cview" id="cview"><span id="cZoom" class="cz"><label class="tgt">Näkyvillä vk <input id="gVis" type="number" min="4" max="260" step="1" value="26" style="width:56px"></label><span class="tgt" title="Zoomaa aikaa (myös Ctrl + rullaus)"><button id="zOut" type="button" aria-label="Zoomaa ulos">−</button> <button id="zIn" type="button" aria-label="Zoomaa sisään">+</button> <button id="zFit" type="button" title="Näytä koko projekti">Koko</button></span><label class="tgt">Rivit <select id="rowSel"><option value="c">Tiivis</option><option value="n">Normaali</option><option value="w">Väljä</option></select></label></span><span class="fltwrap" id="prtWrap"><button id="prtBtn" type="button" class="chip" aria-haspopup="true" aria-expanded="false" aria-controls="prtPop" title="Tulosta nykyinen näkymä">Tulosta ▾</button><div id="prtPop" class="fltpop" role="dialog" aria-label="Tulostus" hidden style="width:290px"><div class="row" style="border-top:0;padding-top:0"><label for="prtPaper">Paperi</label><select id="prtPaper"><option value="A4">A4 vaaka</option><option value="A3">A3 vaaka</option></select></div><div class="row" style="border-top:0;padding-top:0"><label for="prtFit" style="flex:1">Sovita sivulle</label><input id="prtFit" type="checkbox"></div><div class="row" style="border-top:0;padding-top:0"><label for="prtBot" style="flex:1">Alakalenteri</label><input id="prtBot" type="checkbox" checked></div><div class="row" style="border-top:0;padding-top:0"><label for="prtDeps" style="flex:1">Riippuvuusnuolet</label><input id="prtDeps" type="checkbox"></div><div class="row" style="border-top:0;padding-top:0"><label for="prtWarn" style="flex:1">Huomiot (työjärjestys)</label><input id="prtWarn" type="checkbox"></div><p class="ok hlp" id="prtHint" style="margin:6px 0"></p><div class="fltact"><button id="prtGo" type="button">Tulosta</button><button id="prtDl" type="button">Lataa tiedostona</button></div></div></span><button id="helpBtn" type="button" class="chip" aria-pressed="false" title="Näytä tai piilota ohjetekstit">Ohje</button></div></div>
 
   <div class="stage" id="stage">
     <div id="welcome" role="dialog" aria-label="Aloita"></div>
@@ -371,12 +353,6 @@ body.lay-edit .lay-ins { box-shadow: -4px 0 0 0 var(--ink); }
   </div>
 </div>
 
-<div id="layBar" hidden role="dialog" aria-label="Asettelun muokkaus">
-  <div class="lrow"><b>Asettelun muokkaus</b><span>Raahaa nappeja (työkalupalkki, Paneelit-rivi, Tahti-rivi). Näkymän omat napit näet vaihtamalla näkymää:</span>
-    <button type="button" data-layview="vFlow">Paikka-aika</button><button type="button" data-layview="vGantt">Gantt</button><button type="button" data-layview="vTakt">Tahti</button></div>
-  <div class="lrow"><button type="button" id="layAddBr">+ Rivinvaihto</button><button type="button" id="layReset">Palauta oletus</button><button type="button" id="layCopy">Kopioi asettelu</button><button type="button" id="layDone">Valmis</button><div id="layTray"></div></div>
-  <textarea id="layOut" readonly hidden aria-label="Asettelu tekstinä"></textarea>
-</div>
 <script>
 // diagnostiikka: viimeisimmät virheet ja toiminnot ongelmailmoitusta varten (ei tallenneta mihinkään ilman käyttäjän lupaa)
 window.__diag = { errs: [], acts: [] };
@@ -3117,6 +3093,7 @@ const XLS = (() => {
     const isT = view === 'takt';
     wrap.hidden = isG || isT; gWrap.hidden = !isG; gCtl.hidden = !isG; taktWrap.hidden = !isT;
     vFlow.setAttribute('aria-pressed', String(!isG && !isT)); vGantt.setAttribute('aria-pressed', String(isG)); vTakt.setAttribute('aria-pressed', String(isT));
+    { const cz = document.getElementById('cZoom'); if (cz) cz.hidden = isT; const gb = document.getElementById('grpBtn'); if (gb) gb.hidden = !isG; }
     hintEl.textContent = isT ? TAKT_HINT : isG ? GANTT_HINT : FLOW_HINT; if (h1El) h1El.textContent = isT ? 'Tahti' : isG ? 'Gantt' : 'Paikka-aikakaavio';
     gSel.value = gGroup; applyHelp();
   }
@@ -4226,7 +4203,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '251'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '252'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
@@ -4519,68 +4496,3 @@ const XLS = (() => {
 })();
 </script>
 
-<script>
-(function () {
-  const KEY = 'aik-layout-v1', cont = { A: document.querySelector('.toolbar .actions'), P: document.getElementById('ptog'), T: document.querySelector('#taktWrap .tkctl') };
-  const tray = document.getElementById('layTray'), bar = document.getElementById('layBar'), out = document.getElementById('layOut'), btn = document.getElementById('layBtn');
-  if (!cont.A || !cont.P || !cont.T || !btn) return;
-  const skip = el => el.id === 'layBtn' || el.id === 'tkNote' || el.tagName === 'SCRIPT';
-  const keyOf = el => el.dataset.lay || el.id || (el.querySelector('[id]') || {}).id || el.dataset.ptog || (el.querySelector('[data-ptog]') || {}).dataset && el.querySelector('[data-ptog]').dataset.ptog || (el.textContent || '').trim().slice(0, 24);
-  const labelOf = el => { if (el.classList.contains('lay-br')) return '⏎'; const t = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim(); return (t || el.getAttribute('aria-label') || keyOf(el)).slice(0, 48); };
-  const items = c => [...c.children].filter(e => !skip(e));
-  const mark = () => { Object.keys(cont).forEach(k => items(cont[k]).forEach(e => { if (!e.classList.contains('lay-br')) { if (!e.dataset.lay) e.dataset.lay = keyOf(e); e._home = k; } })); [...tray.children].forEach(e => { if (!e.dataset.lay) e.dataset.lay = keyOf(e); }); };
-  const read = () => { const o = { A: [], P: [], T: [], H: [] }; Object.keys(cont).forEach(k => items(cont[k]).forEach(e => o[k].push(e.classList.contains('lay-br') ? 'br' : e.dataset.lay))); [...tray.children].forEach(e => o.H.push(e.dataset.lay)); return o; };
-  const mkBr = () => { const b = document.createElement('span'); b.className = 'lay-br'; b.dataset.layBr = '1'; return b; };
-  const apply = o => {
-    const all = {}; Object.keys(cont).forEach(k => items(cont[k]).forEach(e => { if (!e.classList.contains('lay-br')) all[e.dataset.lay] = e; })); [...tray.children].forEach(e => { all[e.dataset.lay] = e; });
-    Object.keys(cont).forEach(k => { items(cont[k]).filter(e => e.classList.contains('lay-br')).forEach(e => e.remove()); });
-    const placed = new Set(), hid = new Set(o.H || []);
-    Object.keys(cont).forEach(k => { const c = cont[k], anchor = [...c.children].filter(e => skip(e)); (o[k] || []).forEach(key => { if (key === 'br') { const b = mkBr(); if (anchor.length) c.insertBefore(b, anchor[0]); else c.appendChild(b); return; } const e = all[key]; if (!e || placed.has(key) || hid.has(key) || e._home !== k) return; placed.add(key); if (anchor.length) c.insertBefore(e, anchor[0]); else c.appendChild(e); }); });
-    hid.forEach(key => { const e = all[key]; if (e) { placed.add(key); tray.appendChild(e); } });
-    Object.keys(all).forEach(key => { if (!placed.has(key)) { const e = all[key], c = cont[e._home]; if (c) { const anchor = [...c.children].filter(x => skip(x)); if (anchor.length) c.insertBefore(e, anchor[0]); else c.appendChild(e); } } });
-  };
-  mark(); const DEF = read();
-  try { const sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv) apply(sv); } catch (e) { }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(read())); } catch (e) { } };
-  // vetäminen
-  let dragEl = null;
-  const setDrag = on => { document.querySelectorAll('[data-lay],.lay-br').forEach(e => { e.draggable = on; }); };
-  const home = e => e.classList.contains('lay-br') ? e.parentNode : cont[e._home];
-  const clearIns = () => document.querySelectorAll('.lay-ins').forEach(e => e.classList.remove('lay-ins'));
-  document.addEventListener('dragstart', e => { if (!document.body.classList.contains('lay-edit')) return; const t = e.target.closest && e.target.closest('[data-lay],.lay-br'); if (!t) return; dragEl = t; t.classList.add('lay-drag'); try { e.dataTransfer.setData('text/plain', t.dataset.lay || 'br'); e.dataTransfer.effectAllowed = 'move'; } catch (er) { } });
-  document.addEventListener('dragend', () => { if (dragEl) dragEl.classList.remove('lay-drag'); dragEl = null; clearIns(); tray.classList.remove('lay-over'); });
-  const targetIn = (c, e) => { const t = e.target.closest && e.target.closest('[data-lay],.lay-br'); return t && t.parentNode === c && t !== dragEl ? t : null; };
-  const over = (c, e, isTray) => {
-    if (!dragEl) return; const ok = isTray || home(dragEl) === c; if (!ok) return; e.preventDefault(); clearIns();
-    if (isTray) { tray.classList.add('lay-over'); return; } const t = targetIn(c, e); if (t) t.classList.add('lay-ins');
-  };
-  const drop = (c, e, isTray) => {
-    if (!dragEl) return; const ok = isTray || home(dragEl) === c; if (!ok) return; e.preventDefault(); clearIns(); tray.classList.remove('lay-over');
-    if (isTray) { if (dragEl.classList.contains('lay-br')) dragEl.remove(); else tray.appendChild(dragEl); save(); return; }
-    const t = targetIn(c, e);
-    if (t) { if (t.classList.contains('lay-br')) c.insertBefore(dragEl, t); else { const r = t.getBoundingClientRect(); if (e.clientX < r.left + r.width / 2) c.insertBefore(dragEl, t); else c.insertBefore(dragEl, t.nextSibling && !skip(t.nextSibling) ? t.nextSibling : (t.nextSibling || null)); } }
-    else { const anchor = [...c.children].filter(x => skip(x)); if (anchor.length) c.insertBefore(dragEl, anchor[0]); else c.appendChild(dragEl); }
-    // piilotettu nappi palaa kotiinsa: _home säilyy
-    save(); setDrag(true);
-  };
-  Object.keys(cont).forEach(k => { cont[k].addEventListener('dragover', e => over(cont[k], e, false)); cont[k].addEventListener('drop', e => drop(cont[k], e, false)); });
-  tray.addEventListener('dragover', e => over(tray, e, true)); tray.addEventListener('drop', e => drop(tray, e, true));
-  // piilotettu nappi voidaan vetää takaisin tarjottimelta kotirivilleen
-  tray.addEventListener('dblclick', e => { const t = e.target.closest && e.target.closest('[data-lay]'); if (!t) return; const c = cont[t._home]; const anchor = [...c.children].filter(x => skip(x)); if (anchor.length) c.insertBefore(t, anchor[0]); else c.appendChild(t); save(); setDrag(true); });
-  // napit
-  const edit = on => { document.body.classList.toggle('lay-edit', on); bar.hidden = !on; btn.setAttribute('aria-pressed', String(on)); if (on) { mark(); setDrag(true); } else { setDrag(false); out.hidden = true; } };
-  btn.addEventListener('click', () => edit(!document.body.classList.contains('lay-edit')));
-  document.getElementById('layDone').addEventListener('click', () => edit(false));
-  document.getElementById('layAddBr').addEventListener('click', () => { const b = mkBr(), c = cont.A, anchor = [...c.children].filter(x => skip(x)); if (anchor.length) c.insertBefore(b, anchor[0]); else c.appendChild(b); b.draggable = true; save(); });
-  document.getElementById('layReset').addEventListener('click', () => { apply(DEF); try { localStorage.removeItem(KEY); } catch (e) { } mark(); setDrag(true); });
-  bar.querySelectorAll('[data-layview]').forEach(b => b.addEventListener('click', () => document.getElementById(b.dataset.layview).click()));
-  const names = { A: 'Työkalupalkki (kaavion yläpuolella)', P: 'Paneelit-rivi', T: 'Tahti-näkymän oma rivi (kaavion yläreunassa)' };
-  document.getElementById('layCopy').addEventListener('click', () => {
-    const o = read(); let t = 'ASETTELU ' + new Date().toISOString().slice(0, 10) + '\n';
-    Object.keys(cont).forEach(k => { t += '\n' + names[k] + ':\n'; let row = [], n = 1; const flush = () => { t += '  Rivi ' + (n++) + ': ' + (row.join(' | ') || '(tyhjä)') + '\n'; row = []; }; items(cont[k]).forEach(e => { if (e.classList.contains('lay-br')) flush(); else row.push(labelOf(e)); }); flush(); });
-    t += '\nPiilotetut: ' + ([...tray.children].map(labelOf).join(' | ') || '-') + '\n\nJSON: ' + JSON.stringify(o);
-    out.value = t; out.hidden = false; out.select(); try { navigator.clipboard && navigator.clipboard.writeText(t).catch(() => { }); } catch (e) { }
-  });
-  window.__lay = { read: read, apply: apply, edit: edit };
-})();
-</script>
