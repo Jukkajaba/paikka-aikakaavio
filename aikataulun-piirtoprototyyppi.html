@@ -1676,7 +1676,7 @@ const XLS = (() => {
   const mileC = u => Math.max(0, Math.round(u2c(u)) - 1);
   function mileIdx(m, LR) { if (!m.la) return null; const a = LR.get(m.la), b = LR.get(m.lb || m.la); return a && b ? [Math.min(a[0], b[0]), Math.max(a[1], b[1])] : null; }
   function mileScope(m, LR) { const ix = mileIdx(m, LR); if (!m.la) return 'Koko aikataulu'; if (!ix) return '(sijainti poistettu)'; const LL = leafLabels(), nm = i => LL[i] || (LOCS[i] && LOCS[i].name) || ''; return nm(ix[0]) + (ix[1] > ix[0] ? ' – ' + nm(ix[1]) : ''); }
-  function mileSvg(XC, xmin, xmax, y0, y1, span, ly) { // palauttaa {back: taustaviivat, hit: muokkaustilan tartuntaviivat}; span palauttaa pystysegmentit [[ya,yb],...]
+  function mileSvg(XC, xmin, xmax, y0, y1, span, ly, faint) { // palauttaa {back: taustaviivat, hit: muokkaustilan tartuntaviivat}; span palauttaa pystysegmentit [[ya,yb],...]
     const back = [], hit = []; if (!miles.length) return { back: '', hit: '' };
     const LR = leafRanges(), C = cc();
     miles.forEach((m, k) => {
@@ -1685,6 +1685,7 @@ const XLS = (() => {
       if (m.la) { const ix = mileIdx(m, LR); if (!ix) return; segs = span(ix[0], ix[1], LR); if (!segs || !segs.length) return; ty = segs[0][0] + 11; }
       const sel = m.id === mileSel && mEdit(), col = m.col || '#d23b3b', tip = (m.name || 'Välitavoite') + ' · ' + fmtMs(C.s0 + m.c * DAY_MS);
       const wd = Math.max(0, Math.round(m.w || 0)), xa = wd ? XC(c2u(m.c)) : x, xb = wd ? XC(c2u(m.c + wd)) : x, xl = xa.toFixed(1), xm = (xa + (xb - xa) / 2).toFixed(1);
+      if (faint && m.la) back.push('<line class="mile" x1="' + xl + '" x2="' + xl + '" y1="' + y0.toFixed(1) + '" y2="' + y1.toFixed(1) + '" stroke="' + col + '" stroke-width="1" opacity=".35" pointer-events="none"/>'); // Gantt: rajattu välitavoite näkyy ohuena viivana myös muiden rivien läpi
       segs.forEach(sg => {
         const ya = sg[0], yb = sg[1];
         if (wd) back.push('<rect class="mile" x="' + xl + '" y="' + ya.toFixed(1) + '" width="' + Math.max(1, xb - xa).toFixed(1) + '" height="' + (yb - ya).toFixed(1) + '" fill="' + col + '" opacity=".22" pointer-events="none"/>');
@@ -2120,7 +2121,7 @@ const XLS = (() => {
       const major = w % step === 0, x = XC(wc).toFixed(1);
       p.push('<line x1="' + x + '" x2="' + x + '" y1="0" y2="' + h + '" stroke="var(--grid)" stroke-width="' + (major ? 1 : .6) + '" opacity="' + (major ? 1 : .55) + '"/>');
     }
-    const MSg = mileSvg(XC, 0, W, 0, h, (a, b, LR) => { const sg = []; let t = null; for (let i = first; i <= last; i++) { const r = i < last ? gRows[i] : null, q = r && r.locId != null ? LR.get(r.locId) : null, hitR = q && !(q[1] < a || q[0] > b), y = (i - first) * rowH; if (hitR) { if (t === null) t = y; } else if (t !== null) { sg.push([t, y]); t = null; } } return sg; }, 0);
+    const MSg = mileSvg(XC, 0, W, 0, h, (a, b, LR) => { const sg = []; let t = null; for (let i = first; i <= last; i++) { const r = i < last ? gRows[i] : null, q = r && r.locId != null ? LR.get(r.locId) : null, hitR = q && !(q[1] < a || q[0] > b), y = (i - first) * rowH; if (hitR) { if (t === null) t = y; } else if (t !== null) { sg.push([t, y]); t = null; } } return sg; }, 0, true);
     p.push(MSg.back);
     const tx = XC(calWeekC(target)).toFixed(1);
     p.push('<line x1="' + tx + '" x2="' + tx + '" y1="0" y2="' + h + '" stroke="var(--ink)" stroke-width="1.2" stroke-dasharray="5 4"/>');
@@ -2609,7 +2610,7 @@ const XLS = (() => {
     if (t.id === 'schFile' && t.files && t.files[0] && /\.xlsx$/i.test(t.files[0].name)) { const fr = new FileReader(); fr.onload = async () => { try { const rows = await XLS.read(fr.result); schBox.querySelector('#schTxt').value = schTsv(rows); schLoad(schTsv(rows)); } catch (er) { schBox.querySelector('#schBody').innerHTML = '<p class="w">Excel-tiedostoa ei voitu lukea (' + esc(er.message || er) + '). Kopioi taulukko Excelistä ja liitä se yllä olevaan kenttään.</p>'; } }; fr.readAsArrayBuffer(t.files[0]); return; }
     if (t.id === 'schFile' && t.files && t.files[0]) { const fr = new FileReader(); fr.onload = () => { let tx = String(fr.result || ''); if (tx.charCodeAt(0) === 0xfeff) tx = tx.slice(1); schBox.querySelector('#schTxt').value = tx; schLoad(tx); }; fr.readAsText(t.files[0], 'utf-8'); }
   });
-  window.__aik = () => ({ applyAreas: () => { applyAreas(); syncLocs(); }, gApply: gApply, gCell: gCell, gRowsF: () => gRows, cpm: () => CPM ? { n: CPM.n, crit: CPM.crit.size, dep: CPM.depCrit.size, end: CPM.end, flt: [...CPM.flt.values()] } : null, lines: lines, groups: groups, tasks: tasks, totalQty: totalQty, LOCS: LOCS, trade: trade, selLoc: selLoc, selId: selId, deps: deps, LT: LT, TRADES: TRADES, gRows: gRows, prtDoc: buildPrintDoc, schExport: schExport, schTsv: schTsv, schLoad: schLoad, XLS: XLS, schApply: schApply, SCH: SCH, stateObj: () => stateObj() });
+  window.__aik = () => ({ milesF: () => miles, applyAreas: () => { applyAreas(); syncLocs(); }, gApply: gApply, gCell: gCell, gRowsF: () => gRows, cpm: () => CPM ? { n: CPM.n, crit: CPM.crit.size, dep: CPM.depCrit.size, end: CPM.end, flt: [...CPM.flt.values()] } : null, lines: lines, groups: groups, tasks: tasks, totalQty: totalQty, LOCS: LOCS, trade: trade, selLoc: selLoc, selId: selId, deps: deps, LT: LT, TRADES: TRADES, gRows: gRows, prtDoc: buildPrintDoc, schExport: schExport, schTsv: schTsv, schLoad: schLoad, XLS: XLS, schApply: schApply, SCH: SCH, stateObj: () => stateObj() });
   window.__aik0 = window.__aik; window.__aik = function () { const o = window.__aik0.apply(this, arguments); o.unlockQty = id => qUnl.add(id); return o; };
   document.getElementById('impBtn').addEventListener('click', () => { impBox.classList.add('on'); });
   impBox.addEventListener('change', e => {
@@ -4309,7 +4310,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '264'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '265'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
