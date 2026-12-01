@@ -328,6 +328,7 @@ body.ctrl-held #chart [data-role="depend"], body.ctrl-held #gantt [data-gr="gdep
       <span id="gCtl" hidden><label class="tgt">Ryhmittely <select id="gGroup"><option value="trade">Työlajin mukaan</option><option value="loc">Sijainnin mukaan</option></select></label></span>
       <button id="fitBtn" type="button" class="chip" aria-pressed="false" title="Sovita näkymä koko näytön kokoiseksi: leveä asettelu ja kaavion korkeus ikkunan mukaan">Sovita näyttöön</button>
       <button id="depToggle" type="button" class="chip" aria-pressed="true">Riippuvuudet</button>
+      <button id="cpBtn" type="button" class="chip" aria-pressed="false" title="Kriittinen polku: korostaa tehtävät ja riippuvuudet, jotka määräävät valmistumispäivän (pelivara 0). Laskenta perustuu riippuvuuksiin ja kestoihin, ei resurssirajoihin.">Kriittinen polku</button>
       <button id="notesBtn" type="button" class="chip" data-ptog="notes" aria-pressed="false" title="Huomiot-paneeli">Huomiot</button>
       <button id="depRigid" type="button" title="Asettaa kaikki riippuvuudet seuraamaan edeltäjää myös aikaisemmaksi («Seuraa edeltäjää myös aikaisemmaksi»). Nykyiset ajat säilyvät: olemassa oleva väli muutetaan viiveeksi (Kumoa palauttaa)">Kaikki seuraa</button>
       <button id="depClear" type="button" title="Poistaa kaikki riippuvuudet (Kumoa palauttaa)">Poista riippuvuudet</button>
@@ -1205,8 +1206,32 @@ const XLS = (() => {
   const validDeps = () => deps.filter(d => { if (isGref(d.a) || isGref(d.b)) return false; const a = byId(d.a.l), b = byId(d.b.l); return a && b && (d.a.loc == null || tasks(a).some(t => t.locId === d.a.loc)) && (d.b.loc == null || tasks(b).some(t => t.locId === d.b.loc)); });
   const pruneDeps = () => { deps = deps.filter(d => alive(d.a) && alive(d.b)); };
   const descRef = ref => { if (isGref(ref)) { const g = groups.find(q => q.id === ref.g); return (g ? g.name : '?') + ' (ylätehtävä)'; } const l = byId(ref.l), x = LOCS.find(q => q.id === ref.loc); return (l ? trade(l.trade).name : '?') + (ref.loc == null ? ' (ylätehtävä)' : ' · ' + (x ? x.name : '?')); };
-  // värit: punainen, kun viive on plussalla tai hukka-aikaa on (seuraaja alkaa myöhemmin kuin edeltäjän loppu + viive); muuten violetti
-  const depCol = (d, slack) => (d.lag || 0) > 1e-9 || (!d.rigid && slack > 1e-9) ? 'var(--dep)' : 'var(--dep2)';
+  // riippuvuuden väri: oletuksena aina violetti; kriittisellä polulla (kun Kriittinen polku on päällä) punainen
+  let cpmOn = false, CPM = null;
+  const cpKey = (lid, loc) => lid + '|' + (loc == null ? '' : loc), cpCrit = (lid, loc) => !!(CPM && CPM.crit.has(cpKey(lid, loc)));
+  // kriittinen polku: aikataulun mukaiset ajat + riippuvuudet; myöhäisimmät ajat taaksepäin projektin lopusta; kokonaispelivara = myöhäisin loppu - loppu
+  function computeCPM() {
+    const nodes = new Map(); let end = 0; const byL = new Map(lines.map(l => [String(l.id), l]));
+    lines.forEach(l => tasks(l).forEach(t => { nodes.set(cpKey(l.id, t.locId), { s: t.s, e: t.e, out: [], inn: [], lf: null }); end = Math.max(end, t.e); }));
+    const res = { crit: new Set(), flt: new Map(), depCrit: new Set(), lines: new Set(), end: end, n: nodes.size };
+    if (!nodes.size) return res;
+    const keysOf = (ref, role) => {
+      if (isGref(ref)) { const ks = []; gKidsOf(lines, ref.g).forEach(l => tasks(l).forEach(t => ks.push([cpKey(l.id, t.locId), t]))); if (!ks.length) return []; if (role === 'a') { const m = Math.max.apply(null, ks.map(q => q[1].e)); return ks.filter(q => q[1].e >= m - 1e-9).map(q => q[0]); } const m = Math.min.apply(null, ks.map(q => q[1].s)); return ks.filter(q => q[1].s <= m + 1e-9).map(q => q[0]); }
+      const l = byL.get(String(ref.l)); if (!l) return []; const lc = refLoc(lines, ref, role), t = tasks(l).find(q => q.locId === lc); return t ? [cpKey(l.id, t.locId)] : [];
+    };
+    const edges = [];
+    allDeps().forEach(d => { const A = keysOf(d.a, 'a'), B = keysOf(d.b, 'b'); A.forEach(a => B.forEach(b => { if (a !== b && nodes.has(a) && nodes.has(b)) { const E = { d: d.id, a: a, b: b, lag: d.lag || 0 }; edges.push(E); nodes.get(a).out.push(E); nodes.get(b).inn.push(E); } })); });
+    const left = new Map(), q = []; nodes.forEach((n, k) => { left.set(k, n.out.length); if (!n.out.length) q.push(k); });
+    while (q.length) {
+      const k = q.pop(), n = nodes.get(k); let lf = end;
+      n.out.forEach(E => { const b = nodes.get(E.b); if (b.lf != null) lf = Math.min(lf, b.lf - (b.e - b.s) - E.lag); });
+      n.lf = lf; n.inn.forEach(E => { const c = left.get(E.a) - 1; left.set(E.a, c); if (c === 0) q.push(E.a); });
+    }
+    nodes.forEach((n, k) => { const f = (n.lf == null ? end : n.lf) - n.e; res.flt.set(k, f); if (f <= 1e-4) { res.crit.add(k); res.lines.add(k.split('|')[0]); } });
+    edges.forEach(E => { const a = nodes.get(E.a), b = nodes.get(E.b); if (res.crit.has(E.a) && res.crit.has(E.b) && b.s - (a.e + E.lag) <= 1e-4) res.depCrit.add(E.d); });
+    return res;
+  }
+  const depCol = (d, slack) => CPM && CPM.depCrit.has(d.id) ? 'var(--dep)' : 'var(--dep2)';
   function depEnd(ref, role) { // riippuvuuden pää paikka-aikakaaviossa: {t: tehtävä, sg: viivasegmentti, grp}; ylätehtäväviite → ryhmän viimeinen (a) tai ensimmäinen (b) tehtävä
     if (isGref(ref)) {
       let best = null;
@@ -1232,6 +1257,7 @@ const XLS = (() => {
   }
   const repOf = l => { const g = grpClosedOf(l); if (g) { const s = grpSummary(g), sg = grpSeg(s); return { ts: s.ts.map(x => ({ loc: x.loc, locId: x.locId, s: s.s, e: s.e })), segs: s.ts.map(() => sg), grp: g }; } return { ts: tasks(l), segs: segsOf(l), grp: null }; };
   const gvl = () => groups.filter(g => gClosed['K' + g.id] && !(g.parent && gChain(g.parent).some(a => gClosed['K' + a.id]))).map(grpSummary).filter(s => s.ts.length && (!G || !G.rm || s.ts.some(t => G.rm[t.loc] >= 0)) && gKidsOf(lines, s.g.id).some(l => !l.flat));
+  const cpTxt = l => { if (!CPM) return ''; const sl = selLoc && String(selLoc.l) === String(l.id) ? selLoc.loc : null, ks = tasks(l).filter(t => sl == null || t.locId === sl); if (!ks.length) return ''; const f = Math.min.apply(null, ks.map(t => { const v = CPM.flt.get(cpKey(l.id, t.locId)); return v == null ? Infinity : v; })); if (!isFinite(f)) return ''; const c = f <= 1e-4; return '<p class="ok" style="margin:2px 0 6px;' + (c ? 'color:#E02424;font-weight:600' : '') + '">' + (c ? 'Kriittinen polku: pelivara 0 pv' : 'Pelivara ' + r1(f) + ' pv') + (sl == null ? ' (pienin viivan tehtävistä)' : '') + '</p>'; };
   const vlines = () => (G && G.rm ? lines.filter(l => !l.flat && tasks(l).some(t => G.rm[t.loc] >= 0)) : lines.filter(l => !l.flat)).filter(l => !grpClosedOf(l));
   function nearestTask(P, maxD) {
     let best = null;
@@ -1350,7 +1376,7 @@ const XLS = (() => {
     PH('prep'); ensureOrd();
     lines.forEach(l => { if (l.total != null && !l.tctl) releaseTotal(l); }); // oletus: kokonaiskesto johdetaan alatehtävistä
     enforceDeps(lines, allDeps(), drag && /^(body|hs|he|gmove|gend|fsmove)$/.test(drag.type) ? drag.id : (drag && (drag.type === 'ggmove' || drag.type === 'glmove') ? drag.kids : null));
-    PH('fc'); FC = fcOn() ? computeForecast() : null; PH('geom');
+    PH('fc'); FC = fcOn() ? computeForecast() : null; CPM = cpmOn ? computeCPM() : null; PH('geom');
     const W = Math.max(300, Math.floor(wrap.clientWidth - 12)), narrow = W < 560, L0 = LOCS.length;
     { const ids = new Set(LT.map(n => n.id)); lcol.forEach(id => { if (!ids.has(id)) lcol.delete(id); }); }
     { const lid = new Set(LOCS.map(x => x.id)); locHid.forEach(id => { if (!lid.has(id)) locHid.delete(id); }); }
@@ -1415,6 +1441,7 @@ const XLS = (() => {
     }
     const MSf = mileSvg(XC, LEFT, W, 22 + hy, histTop + HH, (a, b) => { let t = Infinity, bt = -Infinity; for (let i = a; i <= b; i++) { if (RM && RM[i] < 0) continue; t = Math.min(t, Ytop(i)); bt = Math.max(bt, Ybot(i)); } return t === Infinity ? null : [[t, bt]]; }, TOP);
     p.push(MSf.back);
+    if (CPM) vlines().forEach(l => { const asc = range(l).dir >= 0; let d = ''; tasks(l).forEach(t => { if (t.loc == null || !cpCrit(l.id, t.locId) || (RM && RM[t.loc] < 0)) return; const y0 = asc ? Ybot(t.loc) : Ytop(t.loc), y1 = asc ? Ytop(t.loc) : Ybot(t.loc); d += 'M' + X(t.s).toFixed(1) + ' ' + y0 + 'L' + XE(t.e).toFixed(1) + ' ' + y1; }); if (d) p.push('<path d="' + d + '" fill="none" stroke="#E02424" stroke-width="7" stroke-linecap="round" opacity=".5" pointer-events="none"/>'); });
     if (curBl()) vlines().forEach(l => { const a = blLine(l.id); if (a && a.length) p.push('<path d="' + pathOf(l, a) + '" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round" stroke-linejoin="round" opacity=".4" pointer-events="none"/>'); });
     // viivakohtainen välimuisti: muuttumaton viiva käyttää edellisen piirron SVG-palaa (raahauksessa laskentaa vain raahatulle viivalle)
     const gkey = [W, LEFT, RIGHT, TOP, rowH, gOff, visD, dayW, L, hy, calVer, N_DAYS, VR ? VR.rows.map(r => r.name + r.n).join('|') : '', LOCS.map(x => x.id + ':' + x.name + ':' + x.share).join('|')].join(';'), ncache = new Map();
@@ -1593,9 +1620,9 @@ const XLS = (() => {
   const snapStep = () => SNAPK === '1' ? 1 : SNAPK === '0.5' ? 0.5 : (view === 'takt' ? 0.5 : 1);
   let gPrint = null, gPrintW = null, gPrintRowH = null, prtBot = false, view = 'flow', gGroup = 'trade', gClosed = {}, gRows = [], lcol = new Set(), pcol = new Set(), locHid = new Set(), viewLvl = 0, selLoc = null, selNode = null, gAncC = null, gIdx = {}, gGeo = null, gRaf = 0, gOy = 0, gOff = 0, gVisW = 26, gFit = false, gSyncing = false, fSyncing = false, gCols = ['dur', 'start', 'end', 'qty', 'crew'];
   const fH = document.getElementById('chartH'), fHi = document.getElementById('chartHi'), gH = document.getElementById('ganttH'), gHi = document.getElementById('ganttHi'), gVisEl = document.getElementById('gVis');
-  try { const o = JSON.parse(localStorage.getItem(VKEY) || 'null'); if (o) { if (o.view === 'gantt' || o.view === 'takt') view = o.view; if (o.group === 'loc') gGroup = 'loc'; if (o.vis >= 4 && o.vis <= 260) gVisW = Math.round(o.vis); if (o.fit) gFit = true; } } catch (err) { }
+  try { const o = JSON.parse(localStorage.getItem(VKEY) || 'null'); if (o) { if (o.view === 'gantt' || o.view === 'takt') view = o.view; if (o.group === 'loc') gGroup = 'loc'; if (o.cp) cpmOn = true; if (o.vis >= 4 && o.vis <= 260) gVisW = Math.round(o.vis); if (o.fit) gFit = true; } } catch (err) { }
   let panelSelLoc = null, gRowK = 'n'; const ROWH = { c: 22, n: 26, w: 32 }, ROWF = { c: .8, n: 1, w: 1.25 };
-  const saveView = () => { try { localStorage.setItem(VKEY, JSON.stringify({ view: view, group: gGroup, vis: gVisW, fit: gFit })); } catch (err) { } try { scheduleSave(); } catch (err) { } };
+  const saveView = () => { try { localStorage.setItem(VKEY, JSON.stringify({ view: view, group: gGroup, vis: gVisW, fit: gFit, cp: cpmOn })); } catch (err) { } try { scheduleSave(); } catch (err) { } };
 
   // välitavoitteet: {id, name, c (kalenteripäivä; viiva päivän lopussa), col, la, lb (sijaintien id:t; null = koko aikataulu)}
   const MCOL = ['#d23b3b', '#2a7fd4', '#2e9e5b', '#8a4fd1', '#e08a1e', '#0e9aa7'];
@@ -2045,10 +2072,10 @@ const XLS = (() => {
       const x0 = X(r.s), x1 = XE(r.e), col = r.col ? colorOf(r.col) : 'var(--ink)', sel = gRowSel(r), by0 = stOn() ? 3.5 : 5, bh = stOn() ? 9 : rowH - 10;
       if (r.empty) { /* tyhjällä ryhmällä ei palkkia */ }
       else if (r.g) {
-        p.push('<rect x="' + x0.toFixed(1) + '" y="' + (mid - 3) + '" width="' + Math.max(2, x1 - x0).toFixed(1) + '" height="6" fill="' + col + '" opacity="' + (r.col ? 1 : .75) + '"/>');
+        p.push('<rect x="' + x0.toFixed(1) + '" y="' + (mid - 3) + '" width="' + Math.max(2, x1 - x0).toFixed(1) + '" height="6" fill="' + col + '" opacity="' + (r.col ? 1 : .75) + '"' + (r.line != null && !r.gk && CPM && CPM.lines.has(String(r.line)) ? ' stroke="#E02424" stroke-width="2"' : '') + '/>');
         p.push('<path d="M' + x0.toFixed(1) + ' ' + (mid + 3) + 'h5L' + x0.toFixed(1) + ' ' + (mid + 9) + 'ZM' + x1.toFixed(1) + ' ' + (mid + 3) + 'h-5L' + x1.toFixed(1) + ' ' + (mid + 9) + 'Z" fill="' + col + '" opacity="' + (r.col ? 1 : .75) + '"/>');
       } else {
-        p.push('<rect x="' + x0.toFixed(1) + '" y="' + (y + by0) + '" width="' + Math.max(2, x1 - x0).toFixed(1) + '" height="' + bh + '" rx="3" fill="' + col + '" opacity=".92"' + (sel ? ' stroke="var(--ink)" stroke-width="1.5"' : '') + '/>');
+        p.push('<rect x="' + x0.toFixed(1) + '" y="' + (y + by0) + '" width="' + Math.max(2, x1 - x0).toFixed(1) + '" height="' + bh + '" rx="3" fill="' + col + '" opacity=".92"' + (sel ? ' stroke="var(--ink)" stroke-width="1.5"' : (r.line != null && cpCrit(r.line, r.locId) ? ' stroke="#E02424" stroke-width="2.2"' : '')) + '/>');
       }
       if (gTxt && !r.empty && r.label) p.push('<text x="' + (x1 + 6).toFixed(1) + '" y="' + (mid + 4) + '" style="font:500 11px var(--sans);fill:var(--ink);opacity:.8" pointer-events="none">' + esc(r.label) + '</text>');
       if (fsp && !r.empty && (Math.abs(fsp.s - r.s) > 0.05 || Math.abs(fsp.e - r.e) > 0.05)) p.push('<rect x="' + X(fsp.s).toFixed(1) + '" y="' + (r.g ? mid - 4 : y + 4) + '" width="' + Math.max(2, XE(fsp.e) - X(fsp.s)).toFixed(1) + '" height="' + (r.g ? 8 : rowH - 8) + '" rx="3" fill="none" stroke="' + col + '" stroke-width="1.8" stroke-dasharray="4 3" pointer-events="none"><title>Ennuste</title></rect>');
@@ -2513,7 +2540,7 @@ const XLS = (() => {
     if (t.id === 'schFile' && t.files && t.files[0] && /\.xlsx$/i.test(t.files[0].name)) { const fr = new FileReader(); fr.onload = async () => { try { const rows = await XLS.read(fr.result); schBox.querySelector('#schTxt').value = schTsv(rows); schLoad(schTsv(rows)); } catch (er) { schBox.querySelector('#schBody').innerHTML = '<p class="w">Excel-tiedostoa ei voitu lukea (' + esc(er.message || er) + '). Kopioi taulukko Excelistä ja liitä se yllä olevaan kenttään.</p>'; } }; fr.readAsArrayBuffer(t.files[0]); return; }
     if (t.id === 'schFile' && t.files && t.files[0]) { const fr = new FileReader(); fr.onload = () => { let tx = String(fr.result || ''); if (tx.charCodeAt(0) === 0xfeff) tx = tx.slice(1); schBox.querySelector('#schTxt').value = tx; schLoad(tx); }; fr.readAsText(t.files[0], 'utf-8'); }
   });
-  window.__aik = () => ({ lines: lines, groups: groups, tasks: tasks, totalQty: totalQty, LOCS: LOCS, trade: trade, selLoc: selLoc, selId: selId, deps: deps, LT: LT, TRADES: TRADES, gRows: gRows, prtDoc: buildPrintDoc, schExport: schExport, schTsv: schTsv, schLoad: schLoad, XLS: XLS, schApply: schApply, SCH: SCH, stateObj: () => stateObj() });
+  window.__aik = () => ({ cpm: () => CPM ? { n: CPM.n, crit: CPM.crit.size, dep: CPM.depCrit.size, end: CPM.end, flt: [...CPM.flt.values()] } : null, lines: lines, groups: groups, tasks: tasks, totalQty: totalQty, LOCS: LOCS, trade: trade, selLoc: selLoc, selId: selId, deps: deps, LT: LT, TRADES: TRADES, gRows: gRows, prtDoc: buildPrintDoc, schExport: schExport, schTsv: schTsv, schLoad: schLoad, XLS: XLS, schApply: schApply, SCH: SCH, stateObj: () => stateObj() });
   window.__aik0 = window.__aik; window.__aik = function () { const o = window.__aik0.apply(this, arguments); o.unlockQty = id => qUnl.add(id); return o; };
   document.getElementById('impBtn').addEventListener('click', () => { impBox.classList.add('on'); });
   impBox.addEventListener('change', e => {
@@ -2939,8 +2966,8 @@ const XLS = (() => {
         // toteuma: vaalea laatikko, jonka tumma täyttö etenee vasemmalta prosentin verran; myöhässä (tilannepäivään verrattuna) punainen reuna
         const sOn = stOn(), pc = sOn ? (q.tall ? q.mem.reduce((a, m) => a + actOf(q.l, m).pct * m.qty, 0) / Math.max(1e-9, q.k.gqty) : actOf(q.l, q.k).pct) : 0, ms = tkTr.has(q.l.id); let late = false;
         if (sOn && statusDay != null && pc < 100 && statusDay > q.k.s) late = pc < Math.min(100, (statusDay - q.k.s) / Math.max(1e-6, q.k.e - q.k.s) * 100) - 0.5;
-        const tip2 = sOn ? tip + ' · valmis ' + Math.round(pc) + ' %' + (late ? ' · myöhässä' : '') : tip;
-        p.push('<path class="tkb" data-tl="' + q.l.id + '" data-tloc="' + li + '" d="' + d + '" fill="' + colorOf(q.l.trade) + '" fill-opacity="' + (sOn ? '.3' : '.9') + '" stroke="' + (late ? '#d62828' : ms ? '#1f6feb' : 'var(--ink)') + '" stroke-opacity="' + (late || sel || ms ? 1 : .6) + '" stroke-width="' + (late || sel || ms ? 2 : 1.2) + '" stroke-linejoin="round"' + (ms ? ' stroke-dasharray="5 2"' : '') + '><title>' + esc(tip2) + '</title></path>');
+        const crt = !!CPM && (q.tall ? q.mem.some(m => cpCrit(q.l.id, m.locId)) : cpCrit(q.l.id, q.k.locId)), tip2 = sOn ? tip + ' · valmis ' + Math.round(pc) + ' %' + (late ? ' · myöhässä' : '') : tip;
+        p.push('<path class="tkb" data-tl="' + q.l.id + '" data-tloc="' + li + '" d="' + d + '" fill="' + colorOf(q.l.trade) + '" fill-opacity="' + (sOn ? '.3' : '.9') + '" stroke="' + (late ? '#d62828' : ms ? '#1f6feb' : crt ? '#E02424' : 'var(--ink)') + '" stroke-opacity="' + (late || sel || ms || crt ? 1 : .6) + '" stroke-width="' + (late || sel || ms || crt ? 2.4 : 1.2) + '" stroke-linejoin="round"' + (ms ? ' stroke-dasharray="5 2"' : '') + '><title>' + esc(tip2) + '</title></path>');
         if (sOn && pc > 0) { const cx0 = XC(q.a), cx1 = XC(q.b), cid = 'tkc' + q.l.id + '_' + li; p.push('<clipPath id="' + cid + '"><rect x="' + cx0.toFixed(1) + '" y="' + (q.tall ? yOf(q.rmin) : yOf(li)) + '" width="' + Math.max(0, (cx1 - cx0) * Math.min(100, pc) / 100).toFixed(1) + '" height="' + (q.tall ? (q.rmax - q.rmin + 1) * tkRowH : tkRowH) + '"/></clipPath><path class="tkf" d="' + d + '" clip-path="url(#' + cid + ')" fill="' + colorOf(q.l.trade) + '" fill-opacity=".92" pointer-events="none"/>'); }
         let knob = ''; if (sOn && (ms || (selLoc && selLoc.l === q.l.id && selLoc.loc === q.k.locId))) { const kx0 = XC(q.a), kx1 = XC(q.b); knob = ('<circle class="tkp" data-tl="' + q.l.id + '" data-tloc="' + li + '" data-x0="' + kx0.toFixed(1) + '" data-x1="' + kx1.toFixed(1) + '" cx="' + (kx0 + (kx1 - kx0) * pc / 100).toFixed(1) + '" cy="' + sg[0].y.toFixed(1) + '" r="5.5" fill="#fff" stroke="var(--ink)" stroke-width="1.6" style="cursor:ew-resize"><title>Vedä: valmiusaste (25 % välein, Shift: 5 %)</title></circle>'); }
         { const z0 = sg[0], z1 = sg[sg.length - 1], hw = Math.min(6, Math.max(3, ((z1.b - z0.a) * dayW) / 3)); const hd = 'data-tl="' + q.l.id + '" data-tloc="' + li + '"';
@@ -3337,7 +3364,7 @@ const XLS = (() => {
     }
     panel.innerHTML =
       '<div class="ph"><span class="dot" style="background:' + colorOf(l.trade) + '"></span><h2>' + esc(t.name) + '</h2></div>' +
-      '<p class="meta">' + esc(LOCS[ts[0].loc].name) + ' → ' + esc(LOCS[ts[ts.length - 1].loc].name) + '<br>' + fmt(l.start) + ' – ' + fmtE(en) + ' (vk ' + wkShow(l.start) + '–' + wkShow(en - 1) + ')</p>' + selTxt +
+      '<p class="meta">' + esc(LOCS[ts[0].loc].name) + ' → ' + esc(LOCS[ts[ts.length - 1].loc].name) + '<br>' + fmt(l.start) + ' – ' + fmtE(en) + ' (vk ' + wkShow(l.start) + '–' + wkShow(en - 1) + ')</p>' + selTxt + cpTxt(l) +
       '<p class="ok hlp" style="margin:0 0 6px">Viivan ajoitus ja koko: kokonaiskesto, aika sijainnissa, viive sijaintien välillä, työryhmä ja määrä vaikuttavat toisiinsa. Kun muutat kestoa, työryhmä muuttuu. Kun muutat määrää tai tuottavuutta, työryhmä pysyy ja kesto muuttuu. Kestolukko (takaraja) pitää keston paikallaan, ja silloin työryhmä muuttuu. Tehtävät-osiossa voi muuttaa yksittäisen sijainnin kestoa ja viivettä. Työlajin nimi, yksikkö ja tuottavuus koskevat koko työlajia.</p>' +
       '' + grpSelect(l) + locSelect(l) +
       '<div class="row"><label for="f-tname" title="Nimi muuttuu kaikilla tämän työlajin viivoilla">Työlajin nimi</label><input id="f-tname" class="txt" style="max-width:170px" type="text" maxlength="24" value="' + esc(t.name) + '" data-field="tr-name" data-id="' + t.id + '"></div>' +
@@ -4202,7 +4229,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '254'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '255'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
@@ -4481,6 +4508,7 @@ const XLS = (() => {
     } catch (err) { dbState = 'off'; setStatus('Tallennus ei käytettävissä'); renderProj(); }
   }
 
+  { const cb = document.getElementById('cpBtn'); cb.setAttribute('aria-pressed', String(cpmOn)); cb.addEventListener('click', () => { cpmOn = !cpmOn; cb.setAttribute('aria-pressed', String(cpmOn)); saveView(); render(); if (cpmOn && CPM) toast('Kriittinen polku: ' + CPM.crit.size + ' / ' + CPM.n + ' tehtävää kriittisiä' + (CPM.crit.size === CPM.n || !deps.length ? '. Ilman riippuvuuksia vain viimeisenä päättyvät tehtävät ovat kriittisiä.' : '.')); }); }
   const depBtn = document.getElementById('depToggle');
   const syncDep = () => depBtn.setAttribute('aria-pressed', String(showDeps));
   depBtn.addEventListener('click', () => { showDeps = !showDeps; if (!showDeps) selDep = null; syncDep(); savePn(); render(); });
