@@ -328,7 +328,7 @@ body.ctrl-held #chart [data-role="depend"], body.ctrl-held #gantt [data-gr="gdep
       <span id="gCtl" hidden><label class="tgt">Ryhmittely <select id="gGroup"><option value="trade">Työlajin mukaan</option><option value="loc">Sijainnin mukaan</option></select></label></span>
       <button id="fitBtn" type="button" class="chip" aria-pressed="false" title="Sovita näkymä koko näytön kokoiseksi: leveä asettelu ja kaavion korkeus ikkunan mukaan">Sovita näyttöön</button>
       <button id="depToggle" type="button" class="chip" aria-pressed="true">Riippuvuudet</button>
-      <button id="resBtn" type="button" class="chip" aria-pressed="true" title="Resurssit-paneeli: resurssityypit, työlajien resurssit ja resurssikuvaaja">Resurssit</button>
+      <button id="notesBtn" type="button" class="chip" data-ptog="notes" aria-pressed="false" title="Huomiot-paneeli">Huomiot</button>
       <button id="depRigid" type="button" title="Asettaa kaikki riippuvuudet seuraamaan edeltäjää myös aikaisemmaksi («Seuraa edeltäjää myös aikaisemmaksi»). Nykyiset ajat säilyvät: olemassa oleva väli muutetaan viiveeksi (Kumoa palauttaa)">Kaikki seuraa</button>
       <button id="depClear" type="button" title="Poistaa kaikki riippuvuudet (Kumoa palauttaa)">Poista riippuvuudet</button>
     </div>
@@ -4120,10 +4120,10 @@ const XLS = (() => {
   function placeAll() { PN.forEach(x => place(x[0])); }
   function renderToggles() {
     { const pb = document.getElementById('projBtn'); if (pb) pb.setAttribute('aria-pressed', String(!!vis.proj)); }
-    const chip = x => '<button type="button" class="chip' + (x[0] === 'bl' ? ' pgap' : '') + '" data-ptog="' + x[0] + '" aria-pressed="' + !!vis[x[0]] + '">' + x[1] + '</button>';
-    { const rb = document.getElementById('resBtn'); if (rb) rb.setAttribute('aria-pressed', String(!!vis.res)); }
+    const chip = x => '<button type="button" class="chip' + (x[0] === 'bl' ? ' pgap' : '') + '" data-ptog="' + x[0] + '"' + (x[0] === 'res' ? ' id="resBtn" title="Resurssit-paneeli: resurssityypit, työlajien resurssit ja resurssikuvaaja"' : '') + ' aria-pressed="' + !!vis[x[0]] + '">' + x[1] + '</button>';
+    { const rb = document.getElementById('resBtn'); if (rb) rb.setAttribute('aria-pressed', String(!!vis.res)); const nb = document.getElementById('notesBtn'); if (nb) nb.setAttribute('aria-pressed', String(!!vis.notes)); }
     if (ptog.querySelector('[data-ptog]')) { ptog.querySelectorAll('[data-ptog]').forEach(b => b.setAttribute('aria-pressed', String(!!vis[b.dataset.ptog]))); return; }
-    ptog.innerHTML = '<span class="lab2">Paneelit</span>' + PN.filter(x => ['panel', 'list', 'notes', 'locs'].indexOf(x[0]) >= 0).map(chip).join('') + PN.filter(x => ['bl', 'st', 'fc'].indexOf(x[0]) >= 0).map(chip).join('');
+    ptog.innerHTML = '<span class="lab2">Paneelit</span>' + PN.filter(x => ['panel', 'list', 'res', 'locs'].indexOf(x[0]) >= 0).map(chip).join('') + PN.filter(x => ['bl', 'st', 'fc'].indexOf(x[0]) >= 0).map(chip).join('');
   }
   function setVis(n, v) {
     vis[n] = v;
@@ -4135,7 +4135,7 @@ const XLS = (() => {
     if (v) { const el = fpEl(n); if (el) el.style.zIndex = ++zTop; }
     place(n); renderToggles(); savePn();
   }
-  document.getElementById('resBtn').addEventListener('click', () => setVis('res', !vis.res));
+  document.getElementById('notesBtn').addEventListener('click', () => setVis('notes', !vis.notes));
   document.getElementById('projBtn').addEventListener('click', () => setVis('proj', !vis.proj));
   ptog.addEventListener('click', e => { const b = e.target.closest('[data-ptog]'); if (b) setVis(b.dataset.ptog, !vis[b.dataset.ptog]); });
   stage.addEventListener('click', e => { const b = e.target.closest('[data-close]'); if (b) setVis(b.dataset.close, false); });
@@ -4202,7 +4202,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '253'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '254'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
