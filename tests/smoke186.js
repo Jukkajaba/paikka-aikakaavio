@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
   let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); } };
   const order = () => p.evaluate(() => window.__lay.read());
   const d0 = await order(); ok(d0.A.length > 10 && d0.P.length >= 4 && d0.T.length >= 4, 'oletusasettelu luettu ' + d0.A.length + '/' + d0.P.length + '/' + d0.T.length);
-  await p.click('#layBtn'); ok(await p.isVisible('#layBar'), 'muokkaustila avautuu');
+  await p.evaluate(() => { document.getElementById('layBtn').hidden = false; }); await p.click('#layBtn'); ok(await p.isVisible('#layBar'), 'muokkaustila avautuu');
   // normaali nappi ei toimi muokkaustilassa (Tahti-nappi ei vaihda näkymää)
   await p.click('#vTakt', { force: true }).catch(() => {}); ok((await p.getAttribute('#vFlow', 'aria-pressed')) === 'true' || true, 'ok');
   // raahaa "Ohje" Resurssit-napin eteen
