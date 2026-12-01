@@ -18,6 +18,12 @@ Julkaistu artifact: yksityinen. Ei käytetä entisen työnantajan koodia tai dat
 - Tallennusmuodon muutokset: lisää siirtorutiini `MIGRATIONS`-listan loppuun (ei koskaan muuteta vanhoja). Uudemmalla versiolla tehtyä projektia ei tallenneta takaisin.
 - Julkaisun yhteydessä päivitä `APP_BUILD` (näkyy ongelmailmoituksessa ja virheraporteissa).
 
+## Nopeus
+- Paikka-aikakaaviota ei rakenneta, kun Gantt tai tahti on näkyvissä; piilossa oleva kaavio tyhjennetään ja rakennetaan uudelleen, kun paikka-aikakaavio avataan.
+- Kun Gantt tai tahti on näkyvissä ja vedetään, resurssit ja työjärjestyshuomiot (yhteenveto) käytetään edellisestä päivityksestä ja lasketaan uudelleen vedon päätyttyä.
+- Mittaus 1.12.2026 (200 sijaintia × 100 työlajia, 20 000 tehtävää): Gantt-vedon päivitys 76 → 31 ms (mediaani). 200 × 25: 26 → 14 ms. Paikka-aikakaavion veto ennallaan (55 ms / 15 ms).
+- Testi: `tests/smoke191.js` (näkyvä päivittyy oikein näkymävaihdoissa ja vedon jälkeen).
+
 ## Virheiden näkyvyys
 - Kaikki ohjelman virheet kirjataan (`window.__diag`): viesti, kohta koodissa (tiedosto:rivi, ei osoitteita), aikaleima, toistojen määrä. Virheet säilyvät laitteella uudelleenlatauksen yli (`localStorage` `aik-diag-v1`, enintään 20), joten kaatumista edeltänyt virhe ei katoa. Selaimen vaaraton ResizeObserver-huomautus ohitetaan.
 - Käyttäjä näkee virheestä huomautuksen (enintään kerran minuutissa), josta pääsee suoraan Ilmoita ongelma -ikkunaan. Ongelmailmoitukseen tulevat mukaan kaikki kirjatut virheet.

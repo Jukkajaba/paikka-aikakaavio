@@ -12,7 +12,7 @@ const stub = () => {
 (async () => {
   let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); } };
   const b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }); await ctx.addInitScript(stub);
-  await ctx.addInitScript(() => { window.__drawOn0 = true; if (sessionStorage.getItem('remote') === '1') window.__diagRemote = true; });
+  await ctx.addInitScript(() => { window.__drawOn0 = true; });
   const p = await ctx.newPage(), pageErrs = []; p.on('pageerror', e => pageErrs.push(e.message));
   const url = 'file://' + process.cwd() + '/aikataulun-piirtoprototyyppi.html';
   await p.goto(url); await p.waitForSelector('#chart path'); await p.waitForTimeout(600);
@@ -45,7 +45,7 @@ const stub = () => {
   await p.click('#diagReport'); await p.waitForTimeout(150);
   ok(await p.evaluate(() => document.getElementById('bugBox').classList.contains('on')), 'Ilmoita ongelma -ikkuna aukeaa huomautuksesta');
   const rep = await p.evaluate(() => JSON.parse(window.__bugReport('kuvaus', 'none')));
-  ok(rep.build === '256' && rep.errors.length >= 3 && rep.errors.every(e => e.t), 'raportissa virheet aikaleimoineen: ' + rep.errors.length);
+  ok(rep.build === '257' && rep.errors.length >= 3 && rep.errors.every(e => e.t), 'raportissa virheet aikaleimoineen: ' + rep.errors.length);
 
   // säilyy uudelleenlatauksen yli (kaatuminen + sivun uudelleenlataus ei hävitä virhettä)
   await p.reload(); await p.waitForSelector('#chart path'); await p.waitForTimeout(500);
@@ -58,13 +58,16 @@ const stub = () => {
   ok(await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('stubdb') || '{}')).filter(k => k.startsWith('diag/')).length) === 0, 'oletuksena ei lähetä mitään');
 
   // automaattinen lähetys päällä: vain tekniset tiedot
-  await p.evaluate(() => { sessionStorage.setItem('remote', '1'); }); await p.reload(); await p.waitForSelector('#chart path'); await p.waitForFunction(() => /tallentuvat|Tallennettu/.test(document.getElementById('saveState').textContent), null, { timeout: 5000 }).catch(() => { });
+  await ctx.addInitScript(() => { window.__diagRemote = true; }); await p.reload(); await p.waitForSelector('#chart path'); await p.waitForFunction(() => /tallentuvat|Tallennettu/.test(document.getElementById('saveState').textContent), null, { timeout: 5000 }).catch(() => { });
   const name = await p.evaluate(() => __aik().trade(__aik().lines[0].trade).name);
-  await p.evaluate(() => { function rikki3() { null.z = 1; } setTimeout(rikki3, 0); setTimeout(rikki3, 10); }); await p.waitForTimeout(500);
-  const docs = await p.evaluate(() => { const o = JSON.parse(localStorage.getItem('stubdb') || '{}'); return Object.keys(o).filter(k => k.startsWith('diag/')).map(k => o[k]); });
-  ok(docs.length === 1, 'yksi lähetys samasta virheestä: ' + docs.length);
+  await p.waitForTimeout(800); // tallennusyhteys valmiiksi
+  await p.evaluate(() => { function rikki3() { null.z = 1; } setTimeout(rikki3, 0); setTimeout(rikki3, 10); });
+  const diagDocs = () => p.evaluate(() => { const o = JSON.parse(localStorage.getItem('stubdb') || '{}'); return Object.keys(o).filter(k => k.startsWith('diag/')).map(k => o[k]); });
+  for (let i = 0; i < 30 && !(await diagDocs()).length; i++) await p.waitForTimeout(100);
+  await p.waitForTimeout(300); const docs = await diagDocs();
+  ok(docs.length === 1, 'yksi lähetys samasta virheestä: ' + docs.length + ' ' + JSON.stringify(await p.evaluate(() => ({ f: window.__diagRemote, st: document.getElementById('saveState').textContent, e: window.__diag.errs.slice(-2).map(x => [x.m, x.s, x.n]), s: window.__diag.session }))));
   const d = docs[0] || {};
-  ok(d.build === '256' && d.message && d.counts && Array.isArray(d.lastActions), 'teknisiä tietoja lähetetty');
+  ok(d.build === '257' && d.message && d.counts && Array.isArray(d.lastActions), 'teknisiä tietoja lähetetty');
   ok(!JSON.stringify(d).includes(name) && !('projectData' in d) && !('description' in d), 'ei projektin nimiä eikä sisältöä');
 
   ok(pageErrs.filter(m => !/null|undefined|tallennus epäonnistui/.test(m)).length === 0, 'muut virheet ' + pageErrs.join('|'));
