@@ -4,6 +4,7 @@
 //
 // Ajat ovat työpäiväindeksejä (calc/calendar.ts). Kestot pyöristetään 0,1 työpäivän tarkkuuteen kuten prototyypissä.
 import type { DurationMode } from '../model/schedule.ts';
+import { CREW_TOLERANCE } from './quantity.ts';
 
 export const MIN_DURATION = 0.5;
 const EPS = 1e-9;
@@ -162,7 +163,7 @@ export function expandLine(line: LineCalcInput, locations: LeafLocation[]): Line
     const sh = k === 0 ? 0 : o.shift || 0;
     // negatiivinen tauko = päällekkäisyys, mutta tehtävä ei ala ennen edellisen alkua
     const s = k === 0 ? line.start : round1(Math.max(prevS, prevEnd + line.gapDays + sh));
-    const crew = lc != null && o.duration == null ? lc : rateOk && d > 0 ? Math.max(1, Math.ceil(qk / line.productionRate / d - EPS)) : 1;
+    const crew = lc != null && o.duration == null ? lc : rateOk && d > 0 ? Math.max(1, Math.ceil(qk / line.productionRate / d / (1 + CREW_TOLERANCE) - EPS)) : 1;
     const e = round1(s + d);
     out.push({
       seq: k, locationIndex: i, locationId: i < 0 || line.flat ? null : locations[i].id,

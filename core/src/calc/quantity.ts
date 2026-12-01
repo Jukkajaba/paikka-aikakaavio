@@ -2,6 +2,8 @@
 // Tuotantonopeus = yksikköä / pääresurssi (esim. työntekijä) / työpäivä.
 
 const EPS = 1e-9;
+/** Työryhmän pyöristys ylös sietää tämän suhteellisen ylityksen: tarve 1,04 hlö ei vaadi kahta. Sama kuin prototyypin CREW_TOL. */
+export const CREW_TOLERANCE = 0.05;
 
 /** Kesto työpäivinä, kun työryhmän koko on annettu. */
 export function durationFromCrew(quantity: number, productionRate: number, crew: number): number {
@@ -12,7 +14,7 @@ export function durationFromCrew(quantity: number, productionRate: number, crew:
 /** Tarvittava työryhmä (kokonaisluku, vähintään 1), kun kesto on annettu. */
 export function crewForDuration(quantity: number, productionRate: number, duration: number): number {
   if (!(productionRate > 0) || !(duration > 0)) throw new RangeError('Tuotantonopeuden ja keston pitää olla positiivisia');
-  return Math.max(1, Math.ceil(Math.max(0, quantity) / productionRate / duration - EPS));
+  return Math.max(1, Math.ceil(Math.max(0, quantity) / productionRate / duration / (1 + CREW_TOLERANCE) - EPS));
 }
 
 /** Tuotantonopeuden muunnos: yksikköä / tunti -> yksikköä / työpäivä. */
