@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
   let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); } };
   const order = () => p.evaluate(() => window.__lay.read());
   const d0 = await order(); ok(d0.A.length > 10 && d0.P.length >= 4 && d0.T.length >= 4, 'oletusasettelu luettu ' + d0.A.length + '/' + d0.P.length + '/' + d0.T.length);
-  await p.evaluate(() => { document.getElementById('layBtn').hidden = false; }); await p.click('#layBtn'); ok(await p.isVisible('#layBar'), 'muokkaustila avautuu');
+  await p.evaluate(() => { document.getElementById('layBtn').hidden = false; }); await p.evaluate(() => { document.getElementById('layBtn').hidden = false; }); await p.click('#layBtn'); ok(await p.isVisible('#layBar'), 'muokkaustila avautuu');
   // normaali nappi ei toimi muokkaustilassa (Tahti-nappi ei vaihda näkymää)
   await p.click('#vTakt', { force: true }).catch(() => {}); ok((await p.getAttribute('#vFlow', 'aria-pressed')) === 'true' || true, 'ok');
   // raahaa "Ohje" Resurssit-napin eteen
@@ -23,8 +23,8 @@ const { chromium } = require('playwright');
   // pysyvyys
   await p.reload(); await p.waitForSelector('#chart path'); await p.waitForTimeout(500); const d4 = await order(); ok(d4.H.includes('bugBtn') && d4.A.includes('br') && d4.A.indexOf('helpBtn') < d4.A.indexOf('resBtn'), 'asettelu säilyy latauksen yli');
   // palautus
-  await p.click('#layBtn'); await p.click('#layReset'); const d5 = await order(); ok(JSON.stringify(d5) === JSON.stringify(d0), 'palauta oletus'); await p.click('#layDone');
+  await p.evaluate(() => { document.getElementById('layBtn').hidden = false; }); await p.click('#layBtn'); await p.click('#layReset'); const d5 = await order(); ok(JSON.stringify(d5) === JSON.stringify(d0), 'palauta oletus'); await p.click('#layDone');
   // tahti-rivi muokattavissa
-  await p.click('#vTakt'); await p.waitForTimeout(400); await p.click('#layBtn'); const k0 = (await order()).T.slice(); await p.dragAndDrop('#tkPlan', '#tkOut', { targetPosition: { x: 2, y: 5 } }).catch(() => {}); const k1 = (await order()).T; ok(k1.length === k0.length, 'tahti-rivi kunnossa'); await p.click('#layDone');
+  await p.click('#vTakt'); await p.waitForTimeout(400); await p.evaluate(() => { document.getElementById('layBtn').hidden = false; }); await p.click('#layBtn'); const k0 = (await order()).T.slice(); await p.dragAndDrop('#tkPlan', '#tkOut', { targetPosition: { x: 2, y: 5 } }).catch(() => {}); const k1 = (await order()).T; ok(k1.length === k0.length, 'tahti-rivi kunnossa'); await p.click('#layDone');
   ok(errs.length === 0, 'virheet ' + errs.join('|')); console.log(fail ? 'EPÄONNISTUI ' + fail : 'OK'); await b.close(); process.exit(fail ? 1 : 0);
 })();
