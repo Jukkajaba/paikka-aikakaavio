@@ -86,6 +86,10 @@ const stub = () => {
   // 10. Kriittinen polku
   await p.click('#cpBtn'); await p.waitForTimeout(400);
   const cp = await A(() => __aik().cpm()); ok(cp && cp.crit >= 1, '10. kriittinen polku laskettu: ' + JSON.stringify(cp && { n: cp.n, crit: cp.crit }));
+  await p.click('#vGantt'); await p.waitForTimeout(300); await p.click('#vFlow'); await p.waitForTimeout(300);
+  ok((await A(() => __aik().cpm())) && (await A(() => __aik().cpm())).crit >= 1, '10b. kriittinen polku säilyy näkymävaihdoissa');
+  await p.click('#cpBtn'); await p.waitForTimeout(300);
+  ok((await A(() => __aik().cpm())) === null, '10c. kriittisen polun voi kytkeä pois');
 
   // 11. Tavoite (baseline): tallennetaan nykyinen aikataulu vertailuksi
   await p.click('[data-ptog=bl]'); await p.waitForTimeout(150); await p.fill('#bl-name', 'Sopimusaikataulu'); await p.click('[data-bl="save"]'); await p.waitForTimeout(250);
