@@ -127,6 +127,11 @@ body.help span.hlp { display: inline; }
 .ptabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
 .fp-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 6px 5px 12px; border-bottom: 1px solid var(--grid); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .fp-bar.moving { cursor: grabbing; }
+.fp-bar .fp-min { margin-left: auto; margin-right: 2px; }
+.fp-bar > span { margin-right: 8px; }
+.fp.min .fp-body { display: none; }
+.fp.min .fp-bar { border-bottom: 0; }
+.fp.min { max-height: none; }
 .fp-bar button { width: 26px; height: 26px; padding: 0; line-height: 1; font-size: 16px; }
 .fp-body { padding: 12px 14px 14px; overflow: auto; min-height: 0; overflow-anchor: none; }
 .fp-body > h2 { display: none; }
@@ -4262,6 +4267,9 @@ const XLS = (() => {
   document.getElementById('projBtn').addEventListener('click', () => setVis('proj', !vis.proj));
   ptog.addEventListener('click', e => { const b = e.target.closest('[data-ptog]'); if (b) setVis(b.dataset.ptog, !vis[b.dataset.ptog]); });
   stage.addEventListener('click', e => { const b = e.target.closest('[data-close]'); if (b) setVis(b.dataset.close, false); });
+  // pienennys: paneeli kutistuu otsikkopalkiksi (ei tallenneta, paneelin sisältö säilyy)
+  stage.querySelectorAll('.fp').forEach(el => { const bar = el.querySelector('.fp-bar'), x = bar && bar.querySelector('[data-close]'); if (!x) return; const m = document.createElement('button'); m.type = 'button'; m.className = 'fp-min'; m.setAttribute('data-min', el.dataset.p); m.textContent = '\u2212'; m.title = 'Pienennä'; m.setAttribute('aria-label', 'Pienennä paneeli'); m.setAttribute('aria-expanded', 'true'); bar.insertBefore(m, x); });
+  stage.addEventListener('click', e => { const b = e.target.closest('[data-min]'); if (!b) return; const el = b.closest('.fp'), on = el.classList.toggle('min'); b.textContent = on ? '+' : '\u2212'; b.title = on ? 'Suurenna' : 'Pienennä'; b.setAttribute('aria-label', on ? 'Suurenna paneeli' : 'Pienennä paneeli'); b.setAttribute('aria-expanded', on ? 'false' : 'true'); });
   stage.addEventListener('pointerdown', e => {
     const bar = e.target.closest ? e.target.closest('.fp-bar') : null;
     if (!bar || e.target.closest('button') || isNarrow() || e.button !== 0) return;
@@ -4325,7 +4333,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '269'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '270'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
