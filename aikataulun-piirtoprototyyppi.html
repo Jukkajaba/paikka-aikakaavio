@@ -1232,7 +1232,7 @@ const XLS = (() => {
   const pruneDeps = () => { deps = deps.filter(d => alive(d.a) && alive(d.b)); };
   const descRef = ref => { if (isGref(ref)) { const g = groups.find(q => q.id === ref.g); return (g ? g.name : '?') + ' (ylätehtävä)'; } const l = byId(ref.l), x = LOCS.find(q => q.id === ref.loc); return (l ? trade(l.trade).name : '?') + (ref.loc == null ? ' (ylätehtävä)' : ' · ' + (x ? x.name : '?')); };
   // riippuvuuden väri: oletuksena aina violetti; kriittisellä polulla (kun Kriittinen polku on päällä) punainen
-  let cpmOn = false, CPM = null;
+  let cpmOn = false, CPM = null, msHide = false; // msHide: välitavoitteet piilossa (näkymäasetus)
   const cpKey = (lid, loc) => lid + '|' + (loc == null ? '' : loc), cpCrit = (lid, loc) => !!(CPM && CPM.crit.has(cpKey(lid, loc)));
   // kriittinen polku: aikataulun mukaiset ajat + riippuvuudet; myöhäisimmät ajat taaksepäin projektin lopusta; kokonaispelivara = myöhäisin loppu - loppu
   function computeCPM() {
@@ -1659,9 +1659,9 @@ const XLS = (() => {
   const snapStep = () => SNAPK === '1' ? 1 : SNAPK === '0.5' ? 0.5 : (view === 'takt' ? 0.5 : 1);
   let gPrint = null, gPrintW = null, gPrintRowH = null, prtBot = false, view = 'flow', gGroup = 'trade', gClosed = {}, gRows = [], lcol = new Set(), pcol = new Set(), locHid = new Set(), viewLvl = 0, selLoc = null, selNode = null, gAncC = null, gIdx = {}, gGeo = null, gRaf = 0, gOy = 0, gOff = 0, gVisW = 26, gFit = false, gSyncing = false, fSyncing = false, gCols = ['dur', 'start', 'end', 'qty', 'crew'];
   const fH = document.getElementById('chartH'), fHi = document.getElementById('chartHi'), gH = document.getElementById('ganttH'), gHi = document.getElementById('ganttHi'), gVisEl = document.getElementById('gVis');
-  try { const o = JSON.parse(localStorage.getItem(VKEY) || 'null'); if (o) { if (o.view === 'gantt' || o.view === 'takt') view = o.view; if (o.group === 'loc') gGroup = 'loc'; if (o.cp) cpmOn = true; if (o.vis >= 4 && o.vis <= 260) gVisW = Math.round(o.vis); if (o.fit) gFit = true; } } catch (err) { }
+  try { const o = JSON.parse(localStorage.getItem(VKEY) || 'null'); if (o) { if (o.view === 'gantt' || o.view === 'takt') view = o.view; if (o.group === 'loc') gGroup = 'loc'; if (o.cp) cpmOn = true; if (o.mh) msHide = true; if (o.vis >= 4 && o.vis <= 260) gVisW = Math.round(o.vis); if (o.fit) gFit = true; } } catch (err) { }
   let panelSelLoc = null, gRowK = 'n'; const ROWH = { c: 22, n: 26, w: 32 }, ROWF = { c: .8, n: 1, w: 1.25 };
-  const saveView = () => { try { localStorage.setItem(VKEY, JSON.stringify({ view: view, group: gGroup, vis: gVisW, fit: gFit, cp: cpmOn })); } catch (err) { } try { scheduleSave(); } catch (err) { } };
+  const saveView = () => { try { localStorage.setItem(VKEY, JSON.stringify({ view: view, group: gGroup, vis: gVisW, fit: gFit, cp: cpmOn, mh: msHide })); } catch (err) { } try { scheduleSave(); } catch (err) { } };
 
   // välitavoitteet: {id, name, c (kalenteripäivä; viiva päivän lopussa), col, la, lb (sijaintien id:t; null = koko aikataulu)}
   const MCOL = ['#d23b3b', '#2a7fd4', '#2e9e5b', '#8a4fd1', '#e08a1e', '#0e9aa7'];
@@ -1676,23 +1676,23 @@ const XLS = (() => {
   const mileC = u => Math.max(0, Math.round(u2c(u)) - 1);
   function mileIdx(m, LR) { if (!m.la) return null; const a = LR.get(m.la), b = LR.get(m.lb || m.la); return a && b ? [Math.min(a[0], b[0]), Math.max(a[1], b[1])] : null; }
   function mileScope(m, LR) { const ix = mileIdx(m, LR); if (!m.la) return 'Koko aikataulu'; if (!ix) return '(sijainti poistettu)'; const LL = leafLabels(), nm = i => LL[i] || (LOCS[i] && LOCS[i].name) || ''; return nm(ix[0]) + (ix[1] > ix[0] ? ' – ' + nm(ix[1]) : ''); }
-  function mileSvg(XC, xmin, xmax, y0, y1, span, ly, faint) { // palauttaa {back: taustaviivat, hit: muokkaustilan tartuntaviivat}; span palauttaa pystysegmentit [[ya,yb],...]
-    const back = [], hit = []; if (!miles.length) return { back: '', hit: '' };
+  function mileSvg(XC, xmin, xmax, y0, y1, span, ly, calm) { // palauttaa {back: taustaviivat, hit: muokkaustilan tartuntaviivat}; span palauttaa pystysegmentit [[ya,yb],...]
+    const back = [], hit = []; if (!miles.length || (msHide && !mEdit())) return { back: '', hit: '' };
     const LR = leafRanges(), C = cc();
     miles.forEach((m, k) => {
       const x = XC(c2u(m.c + 1)); if (x < xmin - 120 || x > xmax + 4 + (m.w || 0) * 40) return;
       let segs = [[y0, y1]], ty = ly + 11 + (k % 3) * 11;
-      if (m.la) { const ix = mileIdx(m, LR); if (!ix) return; segs = span(ix[0], ix[1], LR); if (!segs || !segs.length) return; ty = segs[0][0] + 11; }
+      if (m.la) { const ix = mileIdx(m, LR); if (!ix) return; segs = span(ix[0], ix[1], LR); if (!segs || !segs.length) return; if (!calm) ty = segs[0][0] + 11; }
       const sel = m.id === mileSel && mEdit(), col = m.col || '#d23b3b', tip = (m.name || 'Välitavoite') + ' · ' + fmtMs(C.s0 + m.c * DAY_MS);
       const wd = Math.max(0, Math.round(m.w || 0)), xa = wd ? XC(c2u(m.c)) : x, xb = wd ? XC(c2u(m.c + wd)) : x, xl = xa.toFixed(1), xm = (xa + (xb - xa) / 2).toFixed(1);
-      if (faint && m.la) back.push('<line class="mile" x1="' + xl + '" x2="' + xl + '" y1="' + y0.toFixed(1) + '" y2="' + y1.toFixed(1) + '" stroke="' + col + '" stroke-width="1" opacity=".35" pointer-events="none"/>'); // Gantt: rajattu välitavoite näkyy ohuena viivana myös muiden rivien läpi
+      if (calm) back.push('<line class="mile" x1="' + xl + '" x2="' + xl + '" y1="' + y0.toFixed(1) + '" y2="' + y1.toFixed(1) + '" stroke="' + col + '" stroke-width="' + (sel ? 2.6 : 1) + '" opacity=".55" pointer-events="none"/>'); // Gantt: rauhallinen tyyli, yksi ohut viiva koko korkeudelta
       segs.forEach(sg => {
         const ya = sg[0], yb = sg[1];
         if (wd) back.push('<rect class="mile" x="' + xl + '" y="' + ya.toFixed(1) + '" width="' + Math.max(1, xb - xa).toFixed(1) + '" height="' + (yb - ya).toFixed(1) + '" fill="' + col + '" opacity=".22" pointer-events="none"/>');
-        back.push('<line class="mile" x1="' + xl + '" x2="' + xl + '" y1="' + ya.toFixed(1) + '" y2="' + yb.toFixed(1) + '" stroke="' + col + '" stroke-width="' + (sel ? 3.6 : 2.2) + '" opacity=".85" pointer-events="none"/>');
+        if (!calm || m.la) back.push('<line class="mile" x1="' + xl + '" x2="' + xl + '" y1="' + ya.toFixed(1) + '" y2="' + yb.toFixed(1) + '" stroke="' + col + '" stroke-width="' + (calm ? (sel ? 3.4 : 2) : (sel ? 3.6 : 2.2)) + '" opacity=".85" pointer-events="none"/>');
         if (mEdit()) hit.push('<line x1="' + xm + '" x2="' + xm + '" y1="' + ya.toFixed(1) + '" y2="' + yb.toFixed(1) + '" stroke="transparent" stroke-width="' + (wd ? Math.max(12, xb - xa) : 12).toFixed(1) + '" data-ms="' + m.id + '" style="cursor:ew-resize"><title>' + esc(tip) + '</title></line>');
       });
-      if (m.name) { const left = xa + 3 + m.name.length * 6.4 > xmax - 4; back.push('<text class="tgtl mile" x="' + (left ? xa - 4 : xa + 3).toFixed(1) + '" y="' + ty.toFixed(1) + '"' + (left ? ' text-anchor="end"' : '') + ' style="fill:' + col + '" pointer-events="none">' + esc(m.name) + '</text>'); }
+      if (m.name) { const left = xa + 3 + m.name.length * 6.4 > xmax - 4, nm = id => (LOCS.find(q => q.id === id) || {}).name, scope = m.la ? (m.la === m.lb ? nm(m.la) : nm(m.la) + ' – ' + nm(m.lb)) : 'koko aikataulu'; back.push('<text class="tgtl mile" x="' + (left ? xa - 4 : xa + 3).toFixed(1) + '" y="' + ty.toFixed(1) + '"' + (left ? ' text-anchor="end"' : '') + (calm ? ' font-size="10" pointer-events="auto"' : ' pointer-events="none"') + ' style="fill:' + col + '">' + (calm ? '<title>' + esc(tip + ' · ' + scope) + '</title>' : '') + esc(m.name) + '</text>'); }
     });
     return { back: back.join(''), hit: hit.join('') };
   }
@@ -3651,8 +3651,8 @@ const XLS = (() => {
     }
     { // välitavoitteet
       const LR = leafRanges(), C = cc();
-      h += '<div class="lab2" style="margin:14px 0 2px">Välitavoitteet</div><p class="ok hlp" style="margin:0 0 6px">Taustalla näkyvä viiva ganttissa, paikka-aikakaaviossa ja tahdissa. Viiva ei muutu vahingossa: lisäys ja muokkaus tapahtuu vain, kun alla oleva painike on päällä. Viivat tulostuvat.</p>' +
-        '<div class="btns" style="border-top:0;padding-top:0"><button type="button" data-ml="edit" aria-pressed="' + mEdit() + '">Lisää ja muokkaa välitavoitteita</button></div>';
+      h += '<div class="lab2" style="margin:14px 0 2px">Välitavoitteet</div><p class="ok hlp" style="margin:0 0 6px">Taustalla näkyvä viiva ganttissa, paikka-aikakaaviossa ja tahdissa. Viiva ei muutu vahingossa: lisäys ja muokkaus tapahtuu vain, kun alla oleva painike on päällä. Viivat tulostuvat, kun ne ovat näkyvissä.</p>' +
+        '<div class="btns" style="border-top:0;padding-top:0"><button type="button" data-ml="show" aria-pressed="' + !msHide + '" title="Näytä tai piilota välitavoitteet kaikissa näkymissä ja tulosteessa">Näytä välitavoitteet</button><button type="button" data-ml="edit" aria-pressed="' + mEdit() + '">Lisää ja muokkaa välitavoitteita</button></div>';
       if (mEdit()) h += '<p class="ok hlp" style="margin:6px 0">Napsauta aika-akselia (yläreuna): viiva koko aikataululle. Napsauta sijaintiriviä: viiva vain sille sijainnille. Vedä pystysuunnassa laajentaaksesi usealle riville. Siirrä viivaa vetämällä sivusuunnassa. Delete poistaa valitun viivan.</p>';
       if (!miles.length) h += '<p class="ok">Ei vielä välitavoitteita.</p>';
       miles.forEach(m => {
@@ -3692,7 +3692,8 @@ const XLS = (() => {
   });
   blCard.addEventListener('click', e => {
     const bt = e.target.closest('[data-ml]'); if (!bt) return; e.preventDefault(); const a = bt.dataset.ml, id = bt.dataset.id;
-    if (a === 'edit') { mileEdit = !mileEdit; render(); }
+    if (a === 'show') { msHide = !msHide; if (msHide) mileEdit = false; saveView(); render(); }
+    else if (a === 'edit') { mileEdit = !mileEdit; if (mileEdit) { msHide = false; saveView(); } render(); }
     else if (a === 'del') { pushUndo(snapshot()); miles = miles.filter(x => x.id !== id); if (mileSel === id) mileSel = null; render(); }
     else if (a === 'whole') { const m = miles.find(x => x.id === id); if (m) { pushUndo(snapshot()); m.la = null; m.lb = null; render(); } }
   });
@@ -4310,7 +4311,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '265'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '266'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
