@@ -2348,6 +2348,18 @@ const XLS = (() => {
     const g = geo(), r = ref.getBoundingClientRect(), frac = clamp((e.clientX - r.left - g.LEFT) / Math.max(1, g.visD * g.dayW), 0, 1);
     zoomVis(Math.min(gVisW, N_WEEKS) * (e.deltaY > 0 ? 1.25 : 1 / 1.25), frac);
   }, { passive: false }));
+  // kopioi tehtävä (oikean napin valikko): sama väri, määrä, tuottavuus, kesto ja ylätehtävä; alkaa alkuperäisen perästä; riippuvuuksia ja toteumaa ei kopioida
+  function dupLine(lid) {
+    const l = byId(lid); if (!l) return null; pushUndo(snapshot()); ensureOrd();
+    const c = JSON.parse(JSON.stringify(l)); c.id = nextId++;
+    ['pct', 'as', 'ae', 'hist'].forEach(k => { delete c[k]; }); if (c.ov) Object.keys(c.ov).forEach(k => { ['pct', 'as', 'ae', 'hist'].forEach(q => { delete c.ov[k][q]; }); });
+    if (l.flat) { const t0 = trade(l.trade), t = newTrade(), id = t.id; Object.assign(t, JSON.parse(JSON.stringify(t0)), { id: id }); t.name = t0.name + ' (kopio)'; c.trade = id; }
+    c.start = clamp(l.start + Math.max(1, Math.round(span(l))), 0, Math.max(0, N_DAYS - span(l))); c.ord = maxOrd() + 10;
+    lines.push(c); fit(c);
+    const items = itemsOf(c.grp || null).filter(x => x.o !== c), ix = items.findIndex(x => x.k === 'l' && x.id === l.id);
+    items.splice(ix >= 0 ? ix + 1 : items.length, 0, { k: 'l', id: c.id, o: c }); items.forEach((x, i) => { x.o.ord = (i + 1) * 10; });
+    selId = c.id; selGrp = null; selDep = null; selLoc = null; gEnsureRoom(); render(); return c;
+  }
   function addFlatTask(gid, o) {
     o = o || {}; if (!o.noUndo) pushUndo(snapshot()); ensureOrd(); if (o.end) { gEntry = true; selId = null; selGrp = null; selLoc = null; }
     const t = newTrade(); t.name = o.name || 'Uusi tehtävä'; t.flat = true; t.qty = 0; // uusi tehtävä: määrä 0, kesto 5 pv
@@ -2610,7 +2622,7 @@ const XLS = (() => {
     if (t.id === 'schFile' && t.files && t.files[0] && /\.xlsx$/i.test(t.files[0].name)) { const fr = new FileReader(); fr.onload = async () => { try { const rows = await XLS.read(fr.result); schBox.querySelector('#schTxt').value = schTsv(rows); schLoad(schTsv(rows)); } catch (er) { schBox.querySelector('#schBody').innerHTML = '<p class="w">Excel-tiedostoa ei voitu lukea (' + esc(er.message || er) + '). Kopioi taulukko Excelistä ja liitä se yllä olevaan kenttään.</p>'; } }; fr.readAsArrayBuffer(t.files[0]); return; }
     if (t.id === 'schFile' && t.files && t.files[0]) { const fr = new FileReader(); fr.onload = () => { let tx = String(fr.result || ''); if (tx.charCodeAt(0) === 0xfeff) tx = tx.slice(1); schBox.querySelector('#schTxt').value = tx; schLoad(tx); }; fr.readAsText(t.files[0], 'utf-8'); }
   });
-  window.__aik = () => ({ addFlat: addFlatTask, milesF: () => miles, applyAreas: () => { applyAreas(); syncLocs(); }, gApply: gApply, gCell: gCell, gRowsF: () => gRows, cpm: () => CPM ? { n: CPM.n, crit: CPM.crit.size, dep: CPM.depCrit.size, end: CPM.end, flt: [...CPM.flt.values()] } : null, lines: lines, groups: groups, tasks: tasks, totalQty: totalQty, LOCS: LOCS, trade: trade, selLoc: selLoc, selId: selId, deps: deps, LT: LT, TRADES: TRADES, gRows: gRows, prtDoc: buildPrintDoc, schExport: schExport, schTsv: schTsv, schLoad: schLoad, XLS: XLS, schApply: schApply, SCH: SCH, stateObj: () => stateObj() });
+  window.__aik = () => ({ dupLine: dupLine, addFlat: addFlatTask, milesF: () => miles, applyAreas: () => { applyAreas(); syncLocs(); }, gApply: gApply, gCell: gCell, gRowsF: () => gRows, cpm: () => CPM ? { n: CPM.n, crit: CPM.crit.size, dep: CPM.depCrit.size, end: CPM.end, flt: [...CPM.flt.values()] } : null, lines: lines, groups: groups, tasks: tasks, totalQty: totalQty, LOCS: LOCS, trade: trade, selLoc: selLoc, selId: selId, deps: deps, LT: LT, TRADES: TRADES, gRows: gRows, prtDoc: buildPrintDoc, schExport: schExport, schTsv: schTsv, schLoad: schLoad, XLS: XLS, schApply: schApply, SCH: SCH, stateObj: () => stateObj() });
   window.__aik0 = window.__aik; window.__aik = function () { const o = window.__aik0.apply(this, arguments); o.unlockQty = id => qUnl.add(id); return o; };
   document.getElementById('impBtn').addEventListener('click', () => { impBox.classList.add('on'); });
   impBox.addEventListener('change', e => {
@@ -3336,7 +3348,7 @@ const XLS = (() => {
     const gt = '<button type="button" role="menuitem" data-cx="gtxt" data-id="">' + (gTxt ? 'Piilota janatekstit' : 'Näytä janatekstit') + '</button>';
     ctx.innerHTML = l ? '<div class="ctx-h">' + esc(t.name) + '</div>' +
       '<button type="button" role="menuitem" data-cx="open" data-id="' + l.id + '"' + (u ? '' : ' disabled') + '>Avaa malli</button>' +
-      '<button type="button" role="menuitem" data-cx="edit" data-id="' + l.id + '">Muokkaa mallilinkkiä…</button>' + (u ? '' : '<div class="ctx-n">Ei mallilinkkiä</div>') + (opts && opts.gantt ? '<button type="button" role="menuitem" data-cx="indent" data-id="' + l.id + '">Sisennä ylätehtävän alle (Tab)</button>' + (l.grp ? '<button type="button" role="menuitem" data-cx="outdent" data-id="' + l.id + '">Nosta ylätehtävästä ulos (Shift+Tab)</button>' : '') + tk + gt : '') : '<div class="ctx-h">' + (opts && opts.grp ? 'Ylätehtävä' : 'Gantt') + '</div>' + tk + (opts && opts.grp ? '<button type="button" role="menuitem" data-cx="grpin" data-id="' + esc(opts.grp) + '">Sisennä ylätehtävän alle (Tab)</button>' + (gById(opts.grp) && gById(opts.grp).parent ? '<button type="button" role="menuitem" data-cx="grpout" data-id="' + esc(opts.grp) + '">Nosta ylätehtävästä ulos (Shift+Tab)</button>' : '') + '<button type="button" role="menuitem" data-cx="grpdel" data-id="' + esc(opts.grp) + '">Poista ylätehtävä (sisältö säilyy)</button>' : '') + gt;
+      '<button type="button" role="menuitem" data-cx="dup" data-id="' + l.id + '">Kopioi tehtävä</button><button type="button" role="menuitem" data-cx="tpanel" data-id="' + l.id + '">Avaa Tehtävä-paneeli</button>' + '<button type="button" role="menuitem" data-cx="edit" data-id="' + l.id + '">Muokkaa mallilinkkiä…</button>' + (u ? '' : '<div class="ctx-n">Ei mallilinkkiä</div>') + (opts && opts.gantt ? '<button type="button" role="menuitem" data-cx="indent" data-id="' + l.id + '">Sisennä ylätehtävän alle (Tab)</button>' + (l.grp ? '<button type="button" role="menuitem" data-cx="outdent" data-id="' + l.id + '">Nosta ylätehtävästä ulos (Shift+Tab)</button>' : '') + tk + gt : '') : '<div class="ctx-h">' + (opts && opts.grp ? 'Ylätehtävä' : 'Gantt') + '</div>' + tk + (opts && opts.grp ? '<button type="button" role="menuitem" data-cx="grpin" data-id="' + esc(opts.grp) + '">Sisennä ylätehtävän alle (Tab)</button>' + (gById(opts.grp) && gById(opts.grp).parent ? '<button type="button" role="menuitem" data-cx="grpout" data-id="' + esc(opts.grp) + '">Nosta ylätehtävästä ulos (Shift+Tab)</button>' : '') + '<button type="button" role="menuitem" data-cx="grpdel" data-id="' + esc(opts.grp) + '">Poista ylätehtävä (sisältö säilyy)</button>' : '') + gt;
     ctx.hidden = false;
     const w = ctx.offsetWidth, h = ctx.offsetHeight;
     ctx.classList.toggle('flip', x + w + 230 > window.innerWidth); ctx.style.left = Math.max(4, Math.min(x, window.innerWidth - w - 8)) + 'px'; ctx.style.top = Math.max(4, Math.min(y, window.innerHeight - h - 8)) + 'px';
@@ -3355,6 +3367,8 @@ const XLS = (() => {
     else if (a === 'indent') { gIndent(+id); render(); }
     else if (a === 'outdent') { gOutdent(+id); render(); }
     else if (a === 'gtxt') { gTxt = !gTxt; saveView(); renderGantt(); }
+    else if (a === 'tpanel') { selId = +id; setVis('panel', true); render(); }
+    else if (a === 'dup') { const c = dupLine(+id); if (c) toast('Tehtävä kopioitu: ' + (trade(c.trade) || {}).name); }
     else if (a === 'open') openMdl(id);
     else if (a === 'edit') { setVis('panel', true); setTimeout(() => { const i = document.getElementById('f-mdl-m'); if (i) { i.scrollIntoView({ block: 'nearest' }); i.focus(); } }, 0); }
   });
@@ -4311,7 +4325,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '268'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '269'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
