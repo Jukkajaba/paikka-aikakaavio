@@ -2352,7 +2352,7 @@ const XLS = (() => {
     o = o || {}; if (!o.noUndo) pushUndo(snapshot()); ensureOrd(); if (o.end) { gEntry = true; selId = null; selGrp = null; selLoc = null; }
     const t = newTrade(); t.name = o.name || 'Uusi tehtävä'; t.flat = true; t.qty = 0; // uusi tehtävä: määrä 0, kesto 5 pv
     const sel = byId(selId), g = gid ? groups.find(x => x.id === gid) : null, kids = g ? gKidsOf(lines, g.id) : [];
-    { const st = sel && trade(sel.trade); if (st && st.col) t.col = st.col; } // uusi tehtävä saa valitun tehtävän värin
+    // uusi tehtävä saa newTrade():n valitseman seuraavan vapaan värin (ei peri valitun tehtävän väriä)
     const st0 = sel ? sel.start : (kids.length ? Math.min.apply(null, kids.map(k => k.start)) : 0);
     const l = { id: nextId++, trade: t.id, from: null, to: null, start: st0, dur: 5, gap: 0, qty: t.qty, prod: t.prod, ov: {}, flat: true, ord: maxOrd() + 10 };
     if (g) l.grp = g.id;
@@ -2610,7 +2610,7 @@ const XLS = (() => {
     if (t.id === 'schFile' && t.files && t.files[0] && /\.xlsx$/i.test(t.files[0].name)) { const fr = new FileReader(); fr.onload = async () => { try { const rows = await XLS.read(fr.result); schBox.querySelector('#schTxt').value = schTsv(rows); schLoad(schTsv(rows)); } catch (er) { schBox.querySelector('#schBody').innerHTML = '<p class="w">Excel-tiedostoa ei voitu lukea (' + esc(er.message || er) + '). Kopioi taulukko Excelistä ja liitä se yllä olevaan kenttään.</p>'; } }; fr.readAsArrayBuffer(t.files[0]); return; }
     if (t.id === 'schFile' && t.files && t.files[0]) { const fr = new FileReader(); fr.onload = () => { let tx = String(fr.result || ''); if (tx.charCodeAt(0) === 0xfeff) tx = tx.slice(1); schBox.querySelector('#schTxt').value = tx; schLoad(tx); }; fr.readAsText(t.files[0], 'utf-8'); }
   });
-  window.__aik = () => ({ milesF: () => miles, applyAreas: () => { applyAreas(); syncLocs(); }, gApply: gApply, gCell: gCell, gRowsF: () => gRows, cpm: () => CPM ? { n: CPM.n, crit: CPM.crit.size, dep: CPM.depCrit.size, end: CPM.end, flt: [...CPM.flt.values()] } : null, lines: lines, groups: groups, tasks: tasks, totalQty: totalQty, LOCS: LOCS, trade: trade, selLoc: selLoc, selId: selId, deps: deps, LT: LT, TRADES: TRADES, gRows: gRows, prtDoc: buildPrintDoc, schExport: schExport, schTsv: schTsv, schLoad: schLoad, XLS: XLS, schApply: schApply, SCH: SCH, stateObj: () => stateObj() });
+  window.__aik = () => ({ addFlat: addFlatTask, milesF: () => miles, applyAreas: () => { applyAreas(); syncLocs(); }, gApply: gApply, gCell: gCell, gRowsF: () => gRows, cpm: () => CPM ? { n: CPM.n, crit: CPM.crit.size, dep: CPM.depCrit.size, end: CPM.end, flt: [...CPM.flt.values()] } : null, lines: lines, groups: groups, tasks: tasks, totalQty: totalQty, LOCS: LOCS, trade: trade, selLoc: selLoc, selId: selId, deps: deps, LT: LT, TRADES: TRADES, gRows: gRows, prtDoc: buildPrintDoc, schExport: schExport, schTsv: schTsv, schLoad: schLoad, XLS: XLS, schApply: schApply, SCH: SCH, stateObj: () => stateObj() });
   window.__aik0 = window.__aik; window.__aik = function () { const o = window.__aik0.apply(this, arguments); o.unlockQty = id => qUnl.add(id); return o; };
   document.getElementById('impBtn').addEventListener('click', () => { impBox.classList.add('on'); });
   impBox.addEventListener('change', e => {
@@ -4311,7 +4311,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '267'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '268'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
