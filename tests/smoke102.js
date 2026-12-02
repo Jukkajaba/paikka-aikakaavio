@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
   const before = await p.evaluate(() => __aik().lines.length);
   await p.click('#gAddTask'); await p.waitForTimeout(200);
   const r = await p.evaluate(() => { const A = __aik(), L = A.lines[A.lines.length - 1] , first = A.lines[0]; return { n: A.lines.length, flat: !!L.flat, same: A.trade(L.trade).col === A.trade(first.trade).col, other: A.trade(L.trade).id !== first.trade }; });
-  ok(r.n === before + 1 && r.flat, 'added'); ok(r.same && r.other, 'colour inherited ' + JSON.stringify(r));
+  ok(r.n === before + 1 && r.flat, 'added'); ok(!r.same && r.other, 'uusi tehtävä saa oman värin (ei peri valitun väriä) ' + JSON.stringify(r));
   // sijaintirivin valinta + "+" lisää viivalle seuraavan sijainnin
   await p.reload(); await p.waitForTimeout(400); await p.click('#vGantt'); await p.waitForTimeout(200);
   await p.locator('#ganttScroll').click({ position: { x: 120, y: 26 * 1 + 13 }, force: true }); await p.waitForTimeout(150);
