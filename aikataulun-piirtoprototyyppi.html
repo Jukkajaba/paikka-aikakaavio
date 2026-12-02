@@ -1709,13 +1709,13 @@ const XLS = (() => {
     else {
       const r0 = ctx.rowAt(e.clientY); if (r0 === null) return false;
       push(); anchor = r0; m = { id: uid('M'), name: 'Välitavoite ' + (miles.length + 1), c: ctx.toC(e.clientX), col: MCOL[miles.length % MCOL.length], la: null, lb: null };
-      mileSetScope(m, r0, r0); miles.push(m); mileSel = m.id;
+      if (ctx.newAll) mileSetScope(m, 'all', 'all'); else mileSetScope(m, r0, r0); miles.push(m); mileSel = m.id; // Gantt ja tahti: uusi viiva on oletuksena koko aikataululle, rajaus pystyvedolla
     }
     render(); let moved = false;
     const mv = ev => {
       if (!moved && Math.abs(ev.clientX - e.clientX) < 3 && Math.abs(ev.clientY - e.clientY) < 3) return; moved = true;
       push(); m.c = ctx.toC(ev.clientX);
-      if (anchor !== null && anchor !== 'all') { const r1 = ctx.rowAt(ev.clientY); if (r1 !== null) mileSetScope(m, anchor, r1); }
+      if (anchor !== null && anchor !== 'all') { const r1 = ctx.rowAt(ev.clientY); if (r1 !== null) { if (ctx.newAll && (r1 === anchor || r1 === '' || anchor === '')) mileSetScope(m, 'all', 'all'); else mileSetScope(m, anchor, r1); } }
       render();
     };
     const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); render(); };
@@ -3653,7 +3653,7 @@ const XLS = (() => {
       const LR = leafRanges(), C = cc();
       h += '<div class="lab2" style="margin:14px 0 2px">Välitavoitteet</div><p class="ok hlp" style="margin:0 0 6px">Taustalla näkyvä viiva ganttissa, paikka-aikakaaviossa ja tahdissa. Viiva ei muutu vahingossa: lisäys ja muokkaus tapahtuu vain, kun alla oleva painike on päällä. Viivat tulostuvat, kun ne ovat näkyvissä.</p>' +
         '<div class="btns" style="border-top:0;padding-top:0"><button type="button" data-ml="show" aria-pressed="' + !msHide + '" title="Näytä tai piilota välitavoitteet kaikissa näkymissä ja tulosteessa">Näytä välitavoitteet</button><button type="button" data-ml="edit" aria-pressed="' + mEdit() + '">Lisää ja muokkaa välitavoitteita</button></div>';
-      if (mEdit()) h += '<p class="ok hlp" style="margin:6px 0">Napsauta aika-akselia (yläreuna): viiva koko aikataululle. Napsauta sijaintiriviä: viiva vain sille sijainnille. Vedä pystysuunnassa laajentaaksesi usealle riville. Siirrä viivaa vetämällä sivusuunnassa. Delete poistaa valitun viivan.</p>';
+      if (mEdit()) h += '<p class="ok hlp" style="margin:6px 0">Paikka-aikakaaviossa: napsauta aika-akselia (yläreuna) niin viiva koskee koko aikataulua, napsauta sijaintiriviä niin viiva koskee vain sitä sijaintia, ja vedä pystysuunnassa laajentaaksesi usealle riville. Ganttissa ja tahdissa: napsauta mihin tahansa, niin viiva koskee koko aikataulua; vedä pystysuunnassa toiseen sijaintiin rajataksesi sen sijaintiin. Siirrä viivaa vetämällä sivusuunnassa. Delete poistaa valitun viivan.</p>';
       if (!miles.length) h += '<p class="ok">Ei vielä välitavoitteita.</p>';
       miles.forEach(m => {
         h += '<div class="row" style="padding:6px 0;flex-wrap:wrap;gap:4px' + (m.id === mileSel ? ';background:var(--band)' : '') + '"><input type="color" data-mlcol="' + m.id + '" value="' + esc(m.col || '#d23b3b') + '" aria-label="Viivan väri" style="width:28px;height:24px;padding:0;border:0;background:none">' +
@@ -3700,9 +3700,9 @@ const XLS = (() => {
   { // välitavoitteiden piirto- ja siirtotila: tarttuu tapahtumiin ennen näkymien omia käsittelijöitä
     const gC = () => gGeo, rc = el => el.getBoundingClientRect();
     const flowCtx = { toC: x => mileC((x - rc(svg).left - G.LEFT) / G.dayW + gOff), rowAt: y => { const yy = y - rc(svg).top; if (yy < G.TOP) return 'all'; const i = G.L - 1 - Math.floor((yy - G.TOP) / G.rowH); if (i < 0 || i >= G.L) return null; return G.rows ? G.rows[i].id : LOCS[i].id; } };
-    const gantCtx = { toC: x => mileC((x - rc(gSvg).left - gC().LEFT) / gC().dayW + gOff), rowAt: y => { const g = gC(), i = Math.round(gOy / g.rowH) + Math.floor((y - rc(gSvg).top) / g.rowH), r = gRows[i]; return r && r.locId != null ? r.locId : null; } };
+    const gantCtx = { toC: x => mileC((x - rc(gSvg).left - gC().LEFT) / gC().dayW + gOff), newAll: true, rowAt: y => { const g = gC(), i = Math.round(gOy / g.rowH) + Math.floor((y - rc(gSvg).top) / g.rowH), r = gRows[i]; return r ? (r.locId != null ? r.locId : '') : null; } };
     const ghdCtx = { toC: gantCtx.toC, rowAt: () => 'all' };
-    const takCtx = { toC: x => mileC((x - rc(taktR).left) / (tkWk / calVpw())), rowAt: y => { const yy = y - rc(taktR).top; if (yy < tkHead) return 'all'; const i = Math.floor((yy - tkHead) / tkRowH); return i >= 0 && i < LOCS.length ? LOCS[i].id : null; } };
+    const takCtx = { newAll: true, toC: x => mileC((x - rc(taktR).left) / (tkWk / calVpw())), rowAt: y => { const yy = y - rc(taktR).top; if (yy < tkHead) return 'all'; const i = Math.floor((yy - tkHead) / tkRowH); return i >= 0 && i < LOCS.length ? LOCS[i].id : null; } };
     [[svg, flowCtx], [gSvg, gantCtx], [gHead, ghdCtx], [taktR, takCtx]].forEach(x => x[0].addEventListener('pointerdown', e => { if (mileDown(e, x[1])) { e.preventDefault(); e.stopImmediatePropagation(); } }, true));
     document.addEventListener('keydown', e => {
       if (!mEdit() || mileSel == null || e.key !== 'Delete') return; const ae = document.activeElement; if (ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) return;
@@ -4311,7 +4311,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '266'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '267'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
