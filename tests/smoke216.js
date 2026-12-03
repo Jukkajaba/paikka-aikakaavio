@@ -15,11 +15,11 @@ const { chromium } = require('playwright');
   await p.click('#panel [data-act=locopen]'); await p.waitForTimeout(200);
   const info = await p.evaluate(() => ({ locs: __aik().LOCS.map(l => l.name), btns: document.querySelectorAll('#panel .locpick [data-act=loconly]').length, nodes: __aik().LT.map(n => n.name + (n.par ? '<' + n.par : ''))}));
   ok(info.btns >= 3, '"vain"-painikkeet näkyvät sijaintivalitsimessa (' + info.btns + ') ' + JSON.stringify(info.locs));
-  // valitse "vain" ylimmän tason sijainnille, jolla on alasijainteja
-  const r = await p.evaluate(() => { const A = __aik(), l = A.lines.find(x => A.trade(x.trade).name === 'Levytys'); const btns = [...document.querySelectorAll('#panel .locpick [data-act=loconly]')]; const b = btns.find(x => x.dataset.ids.split(',').length > 1) || btns[0]; const ids = b.dataset.ids.split(','); b.click(); return { ids: ids, from: l.from, to: l.to, n: A.tasks(l).length, skip: l.skip || null }; });
+  // "vain" kerrokselle: vain kerroksen sijainnit mukana, tahtialue = kerrostaso (asuntoja ei eritellä)
+  const r = await p.evaluate(() => { const A = __aik(), l = A.lines.find(x => A.trade(x.trade).name === 'Levytys'); const row = [...document.querySelectorAll('#panel .locpick .flr')].find(e => /^\s*Kerros 2/.test(e.textContent)); const b = row.querySelector('[data-act=loconly]'); const ids = b.dataset.ids.split(','), d = b.dataset.d; b.click(); return { ids: ids, d: d }; });
   await p.waitForTimeout(300);
-  const r2 = await p.evaluate((ids) => { const A = __aik(), l = A.lines.find(x => A.trade(x.trade).name === 'Levytys'), ts = A.tasks(l).map(t => t.locId); return { ts: ts, only: ts.length === ids.length && ts.every(x => ids.includes(x)) }; }, r.ids);
-  ok(r2.only, 'vain valitun solmun lehdet ovat mukana: ' + JSON.stringify(r2) + ' odotettu ' + JSON.stringify(r.ids));
+  const r2 = await p.evaluate((o) => { const A = __aik(), l = A.lines.find(x => A.trade(x.trade).name === 'Levytys'), ts = A.tasks(l); const st = new Set(ts.map(t => t.s + '-' + t.e)); return { ts: ts.map(t => t.locId), ta: l.ta, same: st.size === 1, only: ts.length === o.ids.length && ts.every(t => o.ids.includes(t.locId)) }; }, r);
+  ok(r2.only && r2.same && String(r2.ta) === r.d && r.d !== '', 'vain kerros: vain sen sijainnit, sama ajoitus ja tahtialue kerrostaso: ' + JSON.stringify([r, r2]));
   ok(errs.length === 0, 'ei sivun virheitä ' + errs.join('|'));
   await b.close(); if (fail) process.exit(1); console.log('OK');
 })();
