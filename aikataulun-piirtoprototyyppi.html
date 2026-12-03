@@ -1415,6 +1415,7 @@ const XLS = (() => {
   let lcache = new Map();
   let chartStale = false;
   let HST = null; // viimeisin resurssihistogrammi (Gantt- ja tahtinäkymän kuvaaja)
+  const notesOn = () => { try { return !!vis.notes; } catch (e) { return false; } };
   let hidCache = null; // vedon aikana piilossa olevan paikka-aikakaavion luvut (resurssit, huomiot) käytetään edellisestä päivityksestä
   function renderInner() {
     if (needRoom) { needRoom = false; gEnsureRoom(); }
@@ -1601,7 +1602,7 @@ const XLS = (() => {
       }
     });
     if (preview) p.push('<path d="' + pathOf(preview) + '" fill="none" stroke="' + colorOf(preview.trade) + '" stroke-width="3.5" stroke-dasharray="7 5" stroke-linecap="round" opacity=".85" pointer-events="none"/>');
-    vio.filter(v => !RM || RM[v.loc] >= 0).slice(0, 300).forEach(v => {
+    (notesOn() ? vio : []).filter(v => !RM || RM[v.loc] >= 0).slice(0, 300).forEach(v => { // työjärjestyshuomioiden timantit näkyvät vain, kun Huomiot-paneeli on auki
       const cx = X(v.at), cy = Ytop(v.loc) + rowH / 2;
       p.push('<path d="M' + cx + ' ' + (cy - 8) + 'L' + (cx + 8) + ' ' + cy + 'L' + cx + ' ' + (cy + 8) + 'L' + (cx - 8) + ' ' + cy + 'Z" fill="var(--warn)" stroke="var(--panel)" stroke-width="1.5" pointer-events="none"><title>Työjärjestys: ' + esc(trade(byId(v.b).trade).name) + ' alkaa ennen kuin ' + esc(trade(byId(v.a).trade).name) + ' on valmis (' + esc(LOCS[v.loc].name) + ')</title></path>');
     });
@@ -4258,6 +4259,7 @@ const XLS = (() => {
   let vis = { res: false, proj: false, panel: true, list: false, notes: false, locs: false, bl: false, st: false, fc: false }, pos = {}, zTop = 10, pdrag = null;
   try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o) { Object.assign(vis, o.vis || {}); pos = o.pos || {}; if (o.vis && o.vis.lista) { if (o.tab && o.tab.lista === 'notes') vis.notes = true; else vis.list = true; } delete vis.lista; if (o.vis && o.vis.seur && !(vis.bl || vis.st || vis.fc)) vis.bl = true; delete vis.seur; if (o.fcProd === false) fcProd = false; } } catch (err) { }
   const stage = document.getElementById('stage'), ptog = document.getElementById('ptog');
+  if (vis.notes) setTimeout(() => render(), 0); // tallennettu Huomiot-paneelin tila: timantit piirretään uudelleen
   const savePn = () => { try { localStorage.setItem(KEY, JSON.stringify({ vis: { res: vis.res, proj: vis.proj, panel: vis.panel, list: vis.list, notes: vis.notes, locs: vis.locs, bl: vis.bl, st: vis.st, fc: vis.fc }, tab: tab, pos: pos, showDeps: showDeps, fcProd: fcProd })); } catch (err) { } };
   const isNarrow = () => window.matchMedia('(max-width: 700px)').matches;
   const fpEl = n => stage.querySelector('.fp[data-p="' + n + '"]');
@@ -4281,6 +4283,7 @@ const XLS = (() => {
   }
   function setVis(n, v) {
     vis[n] = v;
+    if (n === 'notes') render();
     if (n === 'bl') { if (v) renderBl(); render(); }
     if (n === 'st') { if (v) renderSt(); render(); }
     if (n === 'fc') render();
@@ -4359,7 +4362,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '296'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '297'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
