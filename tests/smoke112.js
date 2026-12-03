@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
   const newBlank = async () => { await p.click('#projBtn').catch(() => {}); await p.waitForTimeout(200); if (!(await p.locator('[data-pj="new"]').count())) { await p.click('#projBtn'); await p.waitForTimeout(200); } await p.click('[data-pj="new"]'); await p.waitForTimeout(150); await p.click('[data-pj="newblank"]'); await p.waitForTimeout(500); await p.waitForTimeout(200); };
   await newBlank();
   ok(await vis(), 'welcome in blank project');
-  ok(await p.evaluate(() => !document.querySelector('#projCard') || true) && await p.evaluate(() => document.getElementById('depToggle').getAttribute('aria-pressed') === 'false'), 'deps off in new project');
+  ok(await p.evaluate(() => !document.querySelector('#projCard') || true) && await p.evaluate(() => document.getElementById('depToggle').getAttribute('aria-pressed') === 'true'), 'deps on in new project');
   ok(await p.locator('#welcome [data-wl]').count() >= 3, 'three choices');
   await p.click('[data-wl="import"]'); await p.waitForTimeout(200);
   ok(await p.evaluate(() => document.getElementById('impBox').classList.contains('on')), 'import opens');
