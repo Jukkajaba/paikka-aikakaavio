@@ -1914,7 +1914,7 @@ const XLS = (() => {
   }
   function pushLineRows(rows, l, lvl, pg) {
     let ts = tasks(l); const t = trade(l.trade), key = 'L' + l.id, closed = !!gClosed[key], mx = t.maxCrew;
-    if (locHid.size && !l.flat) { ts = ts.filter(x => !locHid.has(x.locId)); if (!ts.length) return; }
+    if (locHid.size) { if (l.flat) return; ts = ts.filter(x => !locHid.has(x.locId)); if (!ts.length) return; } // sijaintirajaus piilottaa myös sijainnittomat tehtävät
     if (l.flat) { rows.push({ g: false, flat: true, label: t.name, s: ts[0].s, e: lineEnd(l), crew: crewOf(l), max: mx, col: l.trade, line: l.id, locId: ts[0].locId, lvl: lvl, pg: pg, pct: actOf(l, ts[0]).pct, act: actOf(l, ts[0]) }); return; }
     rows.push({ g: true, key: key, closed: closed, label: t.name, s: ts[0].s, e: locHid.size ? ts.reduce((m, x) => Math.max(m, x.e), 0) : lineEnd(l), crew: locHid.size ? ts.reduce((m, x) => Math.max(m, x.crew), 1) : crewOf(l), max: mx, col: l.trade, line: l.id, lvl: lvl, pg: pg, pct: pctOfTasks(ts.map(k => ({ l: l, k: k }))), act: lineAct(l, ts) });
     if (closed) return;
@@ -1937,7 +1937,8 @@ const XLS = (() => {
   }
   function pushGroupRows(rows, g, lvl, pg) {
     const kids = gKidsOf(lines, g.id), key = 'K' + g.id, closed = !!gClosed[key];
-    const all = [], items = []; kids.forEach(l => tasks(l).forEach(x => { if (locHid.size && !l.flat && locHid.has(x.locId)) return; all.push(x); items.push({ l: l, k: x }); }));
+    const all = [], items = []; kids.forEach(l => tasks(l).forEach(x => { if (locHid.size && (l.flat || locHid.has(x.locId))) return; all.push(x); items.push({ l: l, k: x }); }));
+    if (locHid.size && !all.length) return; // ryhmä, jossa ei ole rajauksen sisällä näkyviä tehtäviä, piilotetaan
     const row = { g: true, gk: true, grp: g.id, key: key, closed: closed, label: g.name, col: null, line: null, lvl: lvl, pg: pg, empty: !all.length, s: 0, e: 0, crew: 0, max: null, pct: pctOfTasks(items) };
     if (all.length) {
       row.s = Math.min.apply(null, all.map(x => x.s)); row.e = Math.max.apply(null, all.map(x => x.e));
@@ -4368,7 +4369,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '300'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '301'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
