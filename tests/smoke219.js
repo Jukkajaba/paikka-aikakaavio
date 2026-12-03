@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
   await p.click('[data-ptog=st]'); await p.waitForTimeout(200);
   await p.fill('#st-day', '2027-01-15'); await p.dispatchEvent('#st-day', 'change'); await p.waitForTimeout(200);
   const btn = p.locator('#stCard [data-act="adone"]').first();
-  ok(await btn.count() === 1, '100 %-painike näkyy');
+  ok(await btn.count() === 1, 'Valmis-teksti on painike');
   await btn.click(); await p.waitForTimeout(300);
   const v = await p.evaluate(() => document.querySelector('#stCard [data-field="apct"]').value);
   ok(v === '100', 'valmiusaste 100: ' + v);
