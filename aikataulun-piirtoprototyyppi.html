@@ -192,6 +192,9 @@ summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 2px 0 
 .task .tmeta { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
 .task .trow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .task .trow span.lab { color: var(--muted); font-size: 12px; }
+/* lukukentät: ei nuolipainikkeita, luvut syötetään näppäimistöltä */
+input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; appearance: none; margin: 0; }
 .task .trow button.lbtn { font-size: 12px; padding: 1px 8px; min-width: 52px; }
 .locrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0; border-top: 1px solid var(--grid); }
 .locrow .txt { flex: 1 1 120px; min-width: 0; }
@@ -1416,6 +1419,7 @@ const XLS = (() => {
   let lcache = new Map();
   let chartStale = false;
   let HST = null; // viimeisin resurssihistogrammi (Gantt- ja tahtinäkymän kuvaaja)
+  document.addEventListener('wheel', e => { const t = e.target; if (t && t.tagName === 'INPUT' && t.type === 'number' && document.activeElement === t) t.blur(); }, { passive: true }); // hiiren rulla ei muuta lukukentän arvoa
   const notesOn = () => { try { return !!vis.notes; } catch (e) { return false; } };
   let hidCache = null; // vedon aikana piilossa olevan paikka-aikakaavion luvut (resurssit, huomiot) käytetään edellisestä päivityksestä
   function renderInner() {
@@ -4364,7 +4368,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '299'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '300'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
