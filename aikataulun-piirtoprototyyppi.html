@@ -608,8 +608,11 @@ function tasksCalc(l) {
       const raw = mem.map(m => G * m.qk / Math.max(1e-9, qs)), fl = raw.map(Math.floor); let rem = G - fl.reduce((a, b) => a + b, 0);
       raw.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).forEach(z => { if (rem > 0) { fl[z[1]]++; rem--; } }); cr = fl;
     }
+    // tahtialueen jäsenet tehdään peräkkäin (sama työryhmä kiertää ne): alueen kesto jakautuu jäsenille tasan tai omien kestojen suhteessa
+    const wts = mem.map(m => (grouped && mem.some(x => x.o.d != null)) ? m.d : 1), wt = wts.reduce((a, b) => a + b, 0) || 1; let wa = 0;
     mem.forEach((m, i) => {
-      out.push({ loc: m.idx, locId: m.loc.id, s: s, e: r1(s + d), d: d, rd: m.d, crew: grouped ? cr[i] : ((lc != null && o.d == null) ? lc : (m.qk > 0 ? needCrew(m.qk, l.prod, d) : Math.max(1, l.crew0 || 1))), name: o.name || '', ovd: o.d != null, shift: sh, qty: m.qk, gk: u.key, gn: mem.length, gi: i, gcrew: grouped ? G : (lc != null && o.d == null ? lc : (m.qk > 0 ? needCrew(m.qk, l.prod, d) : Math.max(1, l.crew0 || 1))), gqty: qs });
+      const ms = grouped ? Math.round((s + d * wa / wt) * 1e4) / 1e4 : s, me = grouped ? Math.round((s + d * (wa + wts[i]) / wt) * 1e4) / 1e4 : r1(s + d); wa += wts[i];
+      out.push({ loc: m.idx, locId: m.loc.id, s: ms, e: me, d: grouped ? me - ms : d, ud: d, us: s, ue: r1(s + d), rd: m.d, crew: grouped ? G : ((lc != null && o.d == null) ? lc : (m.qk > 0 ? needCrew(m.qk, l.prod, d) : Math.max(1, l.crew0 || 1))), name: o.name || '', ovd: o.d != null, shift: sh, qty: m.qk, gk: u.key, gn: mem.length, gi: i, gcrew: grouped ? G : (lc != null && o.d == null ? lc : (m.qk > 0 ? needCrew(m.qk, l.prod, d) : Math.max(1, l.crew0 || 1))), gqty: qs });
     });
     prevEnd = r1(s + d); prevS = s;
   });
@@ -668,7 +671,7 @@ function shareW(l) { const r = range(l); let w = 0; for (let k = 0; k < r.n; k++
 function taF(l) { if (l.flat || l.ta == null) return 1; const u = tasks(l).filter(t => t.gi === 0).length; return u ? shareW(l) / u : 1; }
 function perLoc(l) {
   // työryhmä-ohjatussa tilassa (lockC) tai omilla kestoilla kesto ei tule dur-kentästä: näytetään todellinen keskikesto, jotta kenttä vastaa laatikoiden pituutta
-  if (!l.flat && (l.lockC != null || (l.ov && Object.keys(l.ov).some(k => l.ov[k] && l.ov[k].d != null)))) { const u = tasks(l).filter(t => t.gi === 0); if (u.length) return r1(u.reduce((a, t) => a + t.d, 0) / u.length); }
+  if (!l.flat && (l.lockC != null || (l.ov && Object.keys(l.ov).some(k => l.ov[k] && l.ov[k].d != null)))) { const u = tasks(l).filter(t => t.gi === 0); if (u.length) return r1(u.reduce((a, t) => a + (t.ud != null ? t.ud : t.d), 0) / u.length); }
   const f = taF(l); return l.total != null ? Math.max(MIN_D, r1((l.total - fixedDays(l)) / shareW(l) * f)) : (f === 1 ? l.dur : r1(l.dur * f)); }
 function setTotal(l, T) {
   if (l.ov) for (const k in l.ov) delete l.ov[k].d; // kokonaiskesto jaetaan uudelleen kaikille: omat kestot vapautetaan
@@ -1910,12 +1913,10 @@ const XLS = (() => {
     rows.push({ g: true, key: key, closed: closed, label: t.name, s: ts[0].s, e: locHid.size ? ts.reduce((m, x) => Math.max(m, x.e), 0) : lineEnd(l), crew: locHid.size ? ts.reduce((m, x) => Math.max(m, x.crew), 1) : crewOf(l), max: mx, col: l.trade, line: l.id, lvl: lvl, pg: pg, pct: pctOfTasks(ts.map(k => ({ l: l, k: k }))), act: lineAct(l, ts) });
     if (closed) return;
     // tahtialueen jäsenet: alueen kesto jakautuu jäsensijainneille peräkkäin (alueen rivi näyttää koko jakson)
-    const sq = new Map(); { const mem = {}; ts.forEach(x => { if (x.gn > 1) (mem[x.gk] = mem[x.gk] || []).push(x); }); Object.keys(mem).forEach(k => { const m = mem[k], eqw = m.every(x => !x.ovd), wt = x => eqw ? 1 : (x.rd || 0), tot = m.reduce((a, x) => a + wt(x), 0), w = m[0].e - m[0].s; if (!(tot > 0)) return; let a = 0; m.forEach(x => { sq.set(x, { s: x.s + w * a / tot, e: x.s + w * (a + wt(x)) / tot }); a += wt(x); }); }); }
-    const cw = x => (x.gn > 1 && x.gcrew != null) ? x.gcrew : x.crew; // alueen työryhmä kiertää jäsensijainnit peräkkäin: jokaisella sama työryhmä
-    const q1 = x => sq.get(x) || x;
-    if (!ts.some(x => gAnc(x.locId).A.length)) { ts.forEach(x => rows.push({ g: false, label: x.name || (t.name + ', ' + LOCS[x.loc].name), s: q1(x).s, e: q1(x).e, crew: cw(x), max: mx, col: l.trade, line: l.id, locId: x.locId, lvl: lvl, pg: pg, pct: actOf(l, x).pct, act: actOf(l, x) })); return; }
+    const q1 = x => x;
+    if (!ts.some(x => gAnc(x.locId).A.length)) { ts.forEach(x => rows.push({ g: false, label: x.name || (t.name + ', ' + LOCS[x.loc].name), s: q1(x).s, e: q1(x).e, crew: x.crew, max: mx, col: l.trade, line: l.id, locId: x.locId, lvl: lvl, pg: pg, pct: actOf(l, x).pct, act: actOf(l, x) })); return; }
     const agg = new Map(); // yläsolmujen yhteenvedot tämän viivan sisällä
-    ts.forEach(x => gAnc(x.locId).A.forEach(n => { const o = agg.get(n.id); if (!o) agg.set(n.id, { s: x.s, e: x.e, crew: cw(x), ts: [x] }); else { o.ts.push(x); o.s = Math.min(o.s, x.s); o.e = Math.max(o.e, x.e); o.crew = Math.max(o.crew, cw(x)); } }));
+    ts.forEach(x => gAnc(x.locId).A.forEach(n => { const o = agg.get(n.id); if (!o) agg.set(n.id, { s: x.s, e: x.e, crew: x.crew, ts: [x] }); else { o.ts.push(x); o.s = Math.min(o.s, x.s); o.e = Math.max(o.e, x.e); o.crew = Math.max(o.crew, x.crew); } }));
     let shown = [];
     // tahtialue: alue (solmu tason l.ta kohdalla) on oletuksena suljettu, jolloin sen alasijainteja ei näytetä riveinä (käyttäjä voi avata ▸)
     const nc = (j, n) => { const k = key + 'N' + n.id; return k in gClosed ? !!gClosed[k] : (l.ta != null && j === l.ta) || lcol.has(n.id); };
@@ -1925,7 +1926,7 @@ const XLS = (() => {
       const hid = A.findIndex((n, j) => nc(j, n));
       for (let j = k; j < A.length; j++) { if (hid >= 0 && j > hid) break; const n = A[j], o = agg.get(n.id); rows.push({ g: true, nh: true, key: key + 'N' + n.id, closed: nc(j, n), nid: n.id, pl: l.id, label: n.name, lvl: base + j, s: o.s, e: o.e, crew: o.crew, max: mx, col: l.trade, pg: pg, pct: pctOfTasks(o.ts.map(k => ({ l: l, k: k }))), act: lineAct(l, o.ts), qsum: o.ts.reduce((a, k) => a + (k.qty || 0), 0) }); }
       if (hid >= 0) return;
-      rows.push({ g: false, label: x.name || (gAnc(x.locId).leaf || LOCS[x.loc].name), s: q1(x).s, e: q1(x).e, crew: cw(x), max: mx, col: l.trade, line: l.id, locId: x.locId, lvl: base + A.length, pg: pg, pct: actOf(l, x).pct, act: actOf(l, x) });
+      rows.push({ g: false, label: x.name || (gAnc(x.locId).leaf || LOCS[x.loc].name), s: q1(x).s, e: q1(x).e, crew: x.crew, max: mx, col: l.trade, line: l.id, locId: x.locId, lvl: base + A.length, pg: pg, pct: actOf(l, x).pct, act: actOf(l, x) });
     });
   }
   function pushGroupRows(rows, g, lvl, pg) {
@@ -3076,7 +3077,7 @@ const XLS = (() => {
     const MSt = mileSvg(XC, 0, W, HEAD, H, (a, b) => [[yOf(a), yOf(b) + tkRowH]], HEAD); p.push(MSt.back);
     // laatikot: jokaiselle sijaintirivillä päällekkäiset laatikot jakavat korkeuden päällekkäisyyden ajan
     const byRow = new Map(), talls = []; let cnt = 0;
-    lines.forEach(l => { if (l.flat || grpClosedOf(l)) return; const ts0 = tasks(l); ts0.forEach(k => { if (k.loc == null || !LOCS[k.loc] || k.gi > 0) return; const a = w2cS(k.s), b = w2cE(k.e); if (!(b > a)) return; cnt++; if (virt && (b < wc0 || a > wc1)) return; if (k.gn > 1) { const mem = ts0.filter(x => x.gk === k.gk), rr = mem.map(x => x.loc), rmin = Math.min.apply(null, rr), rmax = Math.max.apply(null, rr); if (virt && (rmax < wr0 || rmin > wr1)) return; talls.push({ l: l, k: k, a: a, b: b, mem: mem, rmin: rmin, rmax: rmax, tall: true }); return; } if (virt && (k.loc < wr0 || k.loc > wr1)) return; if (!byRow.has(k.loc)) byRow.set(k.loc, []); byRow.get(k.loc).push({ l: l, k: k, a: a, b: b }); }); });
+    lines.forEach(l => { if (l.flat || grpClosedOf(l)) return; const ts0 = tasks(l); ts0.forEach(k => { if (k.loc == null || !LOCS[k.loc] || k.gi > 0) return; const a = w2cS(k.gn > 1 ? k.us : k.s), b = w2cE(k.gn > 1 ? k.ue : k.e); if (!(b > a)) return; cnt++; if (virt && (b < wc0 || a > wc1)) return; if (k.gn > 1) { const mem = ts0.filter(x => x.gk === k.gk), rr = mem.map(x => x.loc), rmin = Math.min.apply(null, rr), rmax = Math.max.apply(null, rr); if (virt && (rmax < wr0 || rmin > wr1)) return; talls.push({ l: l, k: k, a: a, b: b, mem: mem, rmin: rmin, rmax: rmax, tall: true }); return; } if (virt && (k.loc < wr0 || k.loc > wr1)) return; if (!byRow.has(k.loc)) byRow.set(k.loc, []); byRow.get(k.loc).push({ l: l, k: k, a: a, b: b }); }); });
     const PADV = 4; tkHead = HEAD;
     const drawQ = (q, li) => {
         const sg = q.seg; if (!sg.length) return; let d = ''; sg.forEach((z, i) => { const xa = XC(z.a).toFixed(1), xb = XC(z.b).toFixed(1); d += (i ? 'L' : 'M') + xa + ' ' + z.y.toFixed(1) + 'L' + xb + ' ' + z.y.toFixed(1); });
@@ -4358,7 +4359,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '295'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '296'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä

@@ -24,7 +24,7 @@ const { chromium } = require('playwright');
     const A = __aik(), l = A.lines.find(x => A.trade(x.trade).name === 'Elementit');
     l.flat = false; A.setLocSel(l, new Set(A.LOCS.map(x => x.id))); A.LT.forEach((n, i) => { if (A.LT.some(c => c.par === n.id) === false) n.share = 1 + (i % 3) * 0.1; });
     A.LOCS.forEach((x, i) => { x.share = 1 + (i % 3) * 0.2; }); l.ta = 0; l.lockC = null; l.total = 30; l.dur = 5; l.total = 30;
-    const T = A.tasks(l); const by = {}; T.forEach(t => { by[t.gk] = by[t.gk] || [t.s, t.e]; });
+    const T = A.tasks(l); const by = {}; T.forEach(t => { by[t.gk] = by[t.gk] || [t.us, t.ue]; });
     if (window.__dbg) 0; window.__sh = A.LOCS.map(x => x.share); return Object.values(by).map(v => Math.round((v[1] - v[0]) * 10) / 10);
   });
   const sh = await p.evaluate(() => window.__sh); ok(new Set(sh).size > 1 && q.length === 3 && q.every(d => d === 10), 'kerrokset saavat yhtä pitkän keston (osuudet eri): ' + JSON.stringify([q, sh]));

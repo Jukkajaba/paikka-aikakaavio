@@ -23,7 +23,7 @@ const { chromium } = require('playwright');
   ok(JSON.stringify(s2.lines.map(l => [l.s, l.e])) === JSON.stringify(s1.lines.map(l => [l.s, l.e])), 'aikataulu ennallaan lohkoinnin jälkeen');
   // tahtialue: tehtävä 1 lohkotasolle (ta=1)
   await p.evaluate(() => { const a = __aik(); a.lines[0].ta = 1; }); await p.click('#vFlow'); await p.click('#vTakt'); await p.waitForTimeout(300);
-  const g = await p.evaluate(() => { const a = __aik(), ts = a.tasks(a.lines[0]); return ts.map(t => [t.gk, t.gn, t.gi, t.s, t.e]); });
+  const g = await p.evaluate(() => { const a = __aik(), ts = a.tasks(a.lines[0]); return ts.map(t => [t.gk, t.gn, t.gi, t.us != null ? t.us : t.s, t.us != null ? t.ue : t.e]); });
   const grp = g.filter(x => x[1] > 1); ok(grp.length >= 3, 'ryhmiä lohkotasolla ' + JSON.stringify(g.slice(0, 8)));
   const first3 = g.filter(x => x[0] === g[0][0]); ok(first3.every(x => x[3] === first3[0][3] && x[4] === first3[0][4]), 'ryhmän jäsenillä sama aika');
   const tall = await p.evaluate(() => { const l = __aik().lines[0].id; const bs = [...document.querySelectorAll('#taktR .tkb[data-tl="' + l + '"]')].map(e => e.getBoundingClientRect().height); return bs; });

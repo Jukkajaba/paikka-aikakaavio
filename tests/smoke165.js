@@ -17,7 +17,7 @@ const { chromium } = require('playwright');
   const bb = await p.locator('#taktR .tkb[data-tl="' + id0 + '"]').first().boundingBox(); await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.waitForTimeout(250);
   const inp = p.locator('#panel [data-field="dur-v"]:visible').first(); ok(await inp.count() === 1, 'kesto-kenttä näkyy');
   await inp.fill('5'); await inp.dispatchEvent('change'); await p.waitForTimeout(250);
-  const avg = () => p.evaluate(() => { const a = __aik(), u = a.tasks(a.lines[0]).filter(t => t.gi === 0); return { n: u.length, m: u.reduce((x, t) => x + t.d, 0) / u.length, lohko: u.filter(t => t.gn === 2).map(t => t.d) }; });
+  const avg = () => p.evaluate(() => { const a = __aik(), u = a.tasks(a.lines[0]).filter(t => t.gi === 0); return { n: u.length, m: u.reduce((x, t) => x + t.ud, 0) / u.length, lohko: u.filter(t => t.gn === 2).map(t => t.ud) }; });
   const m1 = await avg(); ok(m1.n === 8 && Math.abs(m1.m - 5) < 0.15, 'tahtialueiden keskikesto 5 pv: ' + JSON.stringify(m1));
   ok(m1.lohko.length === 3 && m1.lohko.every(x => Math.abs(x - m1.lohko[0]) < 0.01), 'lohkot yhtä pitkiä');
   await p.locator('#panel [data-act="dur+"]:visible').first().click(); await p.waitForTimeout(250);
