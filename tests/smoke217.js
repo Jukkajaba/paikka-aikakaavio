@@ -28,6 +28,15 @@ const { chromium } = require('playwright');
     if (window.__dbg) 0; window.__sh = A.LOCS.map(x => x.share); return Object.values(by).map(v => Math.round((v[1] - v[0]) * 10) / 10);
   });
   const sh = await p.evaluate(() => window.__sh); ok(new Set(sh).size > 1 && q.length === 3 && q.every(d => d === 10), 'kerrokset saavat yhtä pitkän keston (osuudet eri): ' + JSON.stringify([q, sh]));
+  // avatun kerroksen asunnot: yhtä pitkät, kaikilla sama työryhmä
+  await p.evaluate(() => { const A = __aik(), l = A.lines.find(x => A.trade(x.trade).name === 'Elementit'); A.LOCS.forEach(x => { x.share = 1; }); l.total = 30; l.ta = 0; delete l.skip; });
+  await p.click('#vFlow'); await p.click('#vGantt'); await p.waitForTimeout(400);
+  for (let n = 0; n < 6; n++) {
+    await p.evaluate(() => { const A = __aik(), rs = A.gRowsF(), i = rs.findIndex(r => r.nh && r.closed && /Kerros/.test(r.label)); if (i < 0) return; const el = document.querySelector('#gantt rect[data-gi="' + i + '"]'), b = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: b.left + 30 + (rs[i].lvl || 0) * 12 - 20, clientY: b.top + 5 })); });
+    await p.waitForTimeout(150);
+  }
+  const q2 = await p.evaluate(() => { const A = __aik(), l = A.lines.find(x => A.trade(x.trade).name === 'Elementit'); const rs = A.gRowsF().filter(r => !r.g && r.line === l.id && r.locId); return rs.map(r => [Math.round((r.e - r.s) * 1000) / 1000, r.crew]); });
+  ok(q2.length === 6 && q2.every(v => v[0] === q2[0][0] && v[1] === q2[0][1] && v[1] >= 1), 'asunnot yhtä pitkät ja sama työryhmä: ' + JSON.stringify(q2));
   ok(errs.length === 0, 'ei virheitä ' + errs.join('|'));
   await b.close(); if (fail) process.exit(1); console.log('OK');
 })();
