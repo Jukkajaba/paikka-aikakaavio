@@ -3308,10 +3308,6 @@ const XLS = (() => {
       '<div class="trow">' + dIn('aas', a.as, 'Alkoi') + '</div><div class="trow">' + dIn('aae', a.ae, 'Päättyi') + '</div>' +
       (Array.isArray(o.hist) && o.hist.length ? '<div class="lab2" style="margin-top:6px">Toteumahistoria (päivä, valmis %)</div>' + o.hist.map((q, i) => '<div class="trow"><input class="num" style="width:128px" type="date" value="' + isoOfDay(q[0] - 1) + '" data-field="ahd" data-i="' + i + '" data-id="' + l.id + '"' + loc + ' aria-label="Pisteen päivä"><input class="num" style="width:56px" type="number" min="0" max="100" step="5" value="' + Math.round(q[1]) + '" data-field="ahp" data-i="' + i + '" data-id="' + l.id + '"' + loc + ' aria-label="Pisteen valmiusaste"><span class="u">%</span><button type="button" data-act="ahdel" data-i="' + i + '" data-id="' + l.id + '"' + loc + ' aria-label="Poista piste" title="Poista piste">×</button></div>').join('') : '');
   }
-  function grpSelect(l) {
-    if (!groups.length && !l.grp) return '';
-    return '<div class="row"><label for="f-grp">Ylätehtävä</label><select id="f-grp" data-field="lgrp" data-id="' + l.id + '"><option value="">–</option>' + groups.map(g => '<option value="' + g.id + '"' + (l.grp === g.id ? ' selected' : '') + '>' + esc(g.name) + '</option>').join('') + '</select></div>';
-  }
   // ---------- mallilinkit (osoitepohja) ----------
   const mdlNorm = x => String(x || '').split(/[\s,;]+/).filter(Boolean).join(',');
   function mdlUrl(l) {
@@ -3456,9 +3452,10 @@ const XLS = (() => {
     if (l.flat) {
       panel.innerHTML =
         '<div class="ph"><span class="dot" style="background:' + colorOf(l.trade) + '"></span><h2>' + esc(t.name) + '</h2></div>' +
+        '<div class="row"><label for="f-tname">Nimi</label><input id="f-tname" class="txt" style="max-width:170px" type="text" maxlength="40" value="' + esc(t.name) + '" data-field="tr-name" data-id="' + t.id + '"></div>' +
         '<p class="meta">Tehtävä ilman sijaintia<br>' + fmt(l.start) + ' – ' + fmtE(en) + ' (vk ' + wkShow(l.start) + '–' + wkShow(en - 1) + ')</p>' +
         '<p class="ok hlp" style="margin:0 0 6px">Ilman sijaintia tehtävä näkyy vain Ganttissa. Valitsemalla sijainnin (alku ja loppu) tehtävä tulee myös paikka-aikakaavioon. Kesto, työryhmä, määrä ja tuottavuus vaikuttavat toisiinsa: kun muutat kestoa, työryhmä muuttuu. Kun muutat määrää tai tuottavuutta, työryhmä pysyy ja kesto muuttuu. Lukitse kesto (takaraja), niin työryhmä muuttuu.</p>' +
-        '<div class="row"><label for="f-tname">Nimi</label><input id="f-tname" class="txt" style="max-width:170px" type="text" maxlength="40" value="' + esc(t.name) + '" data-field="tr-name" data-id="' + t.id + '"></div>' + grpSelect(l) + locSelect(l) +
+        locSelect(l) +
         '<div class="row"><label>Kesto (pv)</label><span class="qrow">' + lockBtn('dlock', l.id, !!l.lockD, 'Poista keston lukitus', 'Lukitse kesto', 'Lukittu: kesto pysyy samana, kun määrä tai tuottavuus muuttuu. Työryhmä lasketaan.', 'Lukitse kesto (takaraja)') + stepper('dur', l.id, '', null, r1(perLoc(l)), MIN_D) + '</span></div>' +
         '<div class="row"><label>' + (resIdOf(t) === RES[0].id ? 'Työryhmä' : esc(resById(resIdOf(t)).name)) + '</label>' + stepper('crew', l.id, c + ' ' + resUnit(t)) + '</div>' + agreedRows(l, t, c) +
         (c > t.maxCrew ? '<div class="warnline">▲ Rajaksi on asetettu ' + t.maxCrew + ' ' + esc(resUnit(t)) + '. Pidennä aikaa.</div>' : '') +
@@ -3470,10 +3467,10 @@ const XLS = (() => {
     }
     panel.innerHTML =
       '<div class="ph"><span class="dot" style="background:' + colorOf(l.trade) + '"></span><h2>' + esc(t.name) + '</h2></div>' +
+      '<div class="row"><label for="f-tname" title="Nimi muuttuu kaikilla tämän työlajin viivoilla">Työlajin nimi</label><input id="f-tname" class="txt" style="max-width:170px" type="text" maxlength="24" value="' + esc(t.name) + '" data-field="tr-name" data-id="' + t.id + '"></div>' +
       '<p class="meta">' + esc(LOCS[ts[0].loc].name) + ' → ' + esc(LOCS[ts[ts.length - 1].loc].name) + '<br>' + fmt(l.start) + ' – ' + fmtE(en) + ' (vk ' + wkShow(l.start) + '–' + wkShow(en - 1) + ')</p>' + selTxt + cpTxt(l) +
       '<p class="ok hlp" style="margin:0 0 6px">Viivan ajoitus ja koko: kokonaiskesto, aika sijainnissa, viive sijaintien välillä, työryhmä ja määrä vaikuttavat toisiinsa. Kun muutat kestoa, työryhmä muuttuu. Kun muutat määrää tai tuottavuutta, työryhmä pysyy ja kesto muuttuu. Kestolukko (takaraja) pitää keston paikallaan, ja silloin työryhmä muuttuu. Tehtävät-osiossa voi muuttaa yksittäisen sijainnin kestoa ja viivettä. Työlajin nimi, yksikkö ja tuottavuus koskevat koko työlajia.</p>' +
-      '' + grpSelect(l) + locSelect(l) +
-      '<div class="row"><label for="f-tname" title="Nimi muuttuu kaikilla tämän työlajin viivoilla">Työlajin nimi</label><input id="f-tname" class="txt" style="max-width:170px" type="text" maxlength="24" value="' + esc(t.name) + '" data-field="tr-name" data-id="' + t.id + '"></div>' +
+      locSelect(l) +
       '<div class="row"><label for="f-total">Kokonaiskesto</label><span class="qrow">' + lockBtn('dlock', l.id, !!l.lockD, 'Poista keston lukitus', 'Lukitse kesto', 'Lukittu: kesto pysyy samana, kun määrä tai tuottavuus muuttuu. Työryhmä lasketaan.', 'Lukitse kesto (takaraja)') + '<input id="f-total" class="num" type="number" min="0.5" max="' + N_DAYS + '" step="0.1" value="' + r1(span(l)) + '" data-field="total" data-id="' + l.id + '"' + '> pv · ' + (Math.round(span(l) / 5 * 10) / 10) + ' vk</span></div>' +
       '<div class="row"><label>Kokonaiskesto ohjaa</label><button type="button" class="chip" data-act="tctl" data-id="' + l.id + '" aria-pressed="' + (!!l.tctl) + '">' + (l.tctl ? 'Päällä' : 'Pois') + '</button></div>' +
       '<p class="ok" style="margin:0 0 6px">' + (l.tctl ? 'Kokonaiskeston muutos jakautuu alatehtäville.' : 'Kokonaiskeston muokkaus kytkee tämän päälle ja jakaa keston alatehtäville.') + '</p>' +
@@ -4339,7 +4336,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '278'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '279'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä

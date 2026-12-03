@@ -13,8 +13,7 @@ await p.evaluate(() => document.getElementById('gAddGrp').click());await p.waitF
 console.log('after grp',await names());
 // select lvi row (index 3) and assign group via select
 await p.mouse.click(box.x+150,rowY(3));
-console.log('opts',await p.evaluate(()=>[...document.querySelectorAll('#f-grp option')].map(o=>o.textContent+'='+o.value).join(',')));
-await p.selectOption('#f-grp',{index:1});await p.waitForTimeout(100);
+{const r0=await rowsF(),iL=r0.findIndex(x=>/LVI/.test(x)),iG=r0.findIndex(x=>/Uusi yl/.test(x));await p.mouse.move(box.x+120,rowY(iL));await p.mouse.down();await p.mouse.move(box.x+120,rowY(iG)+2,{steps:8});await p.mouse.up();await p.waitForTimeout(100);}
 console.log('assigned',await names());console.log(await st());
 // move group bar by dragging +5 days
 const sbefore=await st();
