@@ -45,7 +45,7 @@ const stub = () => {
   await p.click('#diagReport'); await p.waitForTimeout(150);
   ok(await p.evaluate(() => document.getElementById('bugBox').classList.contains('on')), 'Ilmoita ongelma -ikkuna aukeaa huomautuksesta');
   const rep = await p.evaluate(() => JSON.parse(window.__bugReport('kuvaus', 'none')));
-  ok(rep.build === '281' && rep.errors.length >= 3 && rep.errors.every(e => e.t), 'raportissa virheet aikaleimoineen: ' + rep.errors.length);
+  ok(rep.build === '282' && rep.errors.length >= 3 && rep.errors.every(e => e.t), 'raportissa virheet aikaleimoineen: ' + rep.errors.length);
 
   // säilyy uudelleenlatauksen yli (kaatuminen + sivun uudelleenlataus ei hävitä virhettä)
   await p.reload(); await p.waitForSelector('#chart path'); await p.waitForTimeout(500);
@@ -67,7 +67,7 @@ const stub = () => {
   await p.waitForTimeout(300); const docs = await diagDocs();
   ok(docs.length === 1, 'yksi lähetys samasta virheestä: ' + docs.length + ' ' + JSON.stringify(await p.evaluate(() => ({ f: window.__diagRemote, st: document.getElementById('saveState').textContent, e: window.__diag.errs.slice(-2).map(x => [x.m, x.s, x.n]), s: window.__diag.session }))));
   const d = docs[0] || {};
-  ok(d.build === '281' && d.message && d.counts && Array.isArray(d.lastActions), 'teknisiä tietoja lähetetty');
+  ok(d.build === '282' && d.message && d.counts && Array.isArray(d.lastActions), 'teknisiä tietoja lähetetty');
   ok(!JSON.stringify(d).includes(name) && !('projectData' in d) && !('description' in d), 'ei projektin nimiä eikä sisältöä');
 
   ok(pageErrs.filter(m => !/null|undefined|tallennus epäonnistui/.test(m)).length === 0, 'muut virheet ' + pageErrs.join('|'));

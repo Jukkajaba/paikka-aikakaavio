@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
   let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); } };
   await p.click('#vGantt'); await p.waitForTimeout(200);
   await p.locator('#ganttScroll').click({ position: { x: 120, y: 39 }, force: true }); await p.waitForTimeout(250);
-  await p.locator('#f-prod').scrollIntoViewIfNeeded(); await p.locator('#f-prod').focus();
+  await p.evaluate(() => { const pn = document.getElementById('panel'); pn.scrollTop = 120; document.getElementById('f-prod').focus({ preventScroll: true }); }); await p.waitForTimeout(100);
   const st = () => p.evaluate(() => ({ st: document.getElementById('panel').scrollTop, top: Math.round(document.getElementById('f-prod').getBoundingClientRect().top), act: document.activeElement.id }));
   const s0 = await st(); ok(s0.st > 0, 'paneeli vieritetty: ' + JSON.stringify(s0));
   for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowUp'); await p.waitForTimeout(300);

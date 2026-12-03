@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
   await p.waitForTimeout(300);
   const labs = await p.evaluate(() => [...document.querySelectorAll('#panel .row > label')].map(l => l.textContent.trim()));
   const ix = k => labs.findIndex(x => x.startsWith(k));
-  ok(ix('Kokonaiskesto') < ix('Sijainti') && ix('Sijainti') >= 0 && ix('Aika sijainnissa') === ix('Sijainti') + 1 && ix('Määrä / sijainti') === ix('Sijainti') + 2, 'Sijainti, Aika sijainnissa ja Määrä / sijainti peräkkäin: ' + JSON.stringify(labs));
+  ok(ix('Työsaavutus') === ix('Kokonaismäärä') + 1 && ix('Kokonaiskesto') < ix('Sijainti') && ix('Sijainti') >= 0 && ix('Aika sijainnissa') === ix('Sijainti') + 1 && ix('Määrä / sijainti') === ix('Sijainti') + 2, 'Sijainti, Aika sijainnissa ja Määrä / sijainti peräkkäin: ' + JSON.stringify(labs));
   ok(ix('Kokonaiskesto') >= 0 && ix('Kokonaismäärä') === ix('Kokonaiskesto') + 1, 'Kokonaiskesto ja Kokonaismäärä peräkkäin');
   ok(!labs.some(x => /ohjaa/.test(x)) && (await p.locator('[data-act=tctl]').count()) === 0, 'Kokonaiskesto ohjaa -valinta poistettu');
   ok(await p.locator('#panel [data-act=dedit]').count() === 1 && await p.locator('#panel [data-act=qedit]').count() === 1, 'molemmilla Muokkaa-nappi');
