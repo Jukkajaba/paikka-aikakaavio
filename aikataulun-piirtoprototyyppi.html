@@ -1068,7 +1068,7 @@ function schGuess(grid) {
   if (head < 0) { const j = (grid[0] || []).findIndex(c => c && !/^[\d.,\s]+$/.test(c)); if (j >= 0) { roles[j] = 'name'; used.name = true; } }
   return { head: head, roles: roles, names: Array.from({ length: n }, (_, j) => (head >= 0 && first[j]) ? String(first[j]) : 'Sarake ' + (j + 1)) };
 }
-// MS Project XML (MSPDI) -> taulukko (otsikkorivi + tehtävärivit), jonka tuonti kulkee saman kartoituksen kautta kuin Excel
+// XML-aikataulutiedosto (MSPDI-rakenne) -> taulukko (otsikkorivi + tehtävärivit), jonka tuonti kulkee saman kartoituksen kautta kuin Excel
 function mspToRows(xml) {
   const d = new DOMParser().parseFromString(xml, 'application/xml'); if (d.getElementsByTagName('parsererror').length) throw new Error('XML ei kelpaa');
   const kid = (el, tag) => { for (const c of el.children) if (c.localName === tag) return c; return null; }, txt = (el, tag) => { const c = el && kid(el, tag); return c ? c.textContent.trim() : ''; };
@@ -2517,8 +2517,8 @@ const XLS = (() => {
   schBox.innerHTML = '<div class="imp" role="dialog" aria-label="Tuo/vie aikataulu"><h2>Tuo / vie aikataulu</h2>' +
     '<h3>Vie</h3><div class="row2"><label><input type="radio" name="schM" value="tasks" checked> Yksi rivi / tehtävä</label><label><input type="radio" name="schM" value="locs"> Yksi rivi / tehtävä ja sijainti</label>' +
     '<button type="button" id="schCopy">Kopioi taulukko (liitä Exceliin)</button><button type="button" id="schXlsx"><b>Lataa Excel (.xlsx)</b></button><button type="button" id="schCsv">Lataa CSV</button><span id="schOut" class="ok"></span></div>' +
-    '<h3>Tuo</h3><p class="ok" style="margin:0 0 6px">Kopioi Excelistä (tai Tactplanin Grid-näkymästä) taulukko otsikkorivi mukaan ja liitä alle, tai avaa CSV-tiedosto. Tuonti lisää tehtävät nykyisen aikataulun perään. Päivämäärät: 5.1.2027, 5.1. tai 2027-01-05. Rivi, jonka sijainti löytyy projektin sijainneista, tulee sijaintitehtäväksi, muut sijaintittomiksi. MS Project -XML (.xml) luetaan suoraan: hierarkia (Taso), WBS, päivämäärät, kesto ja edeltäjät. Sarakkeille voi antaa roolit Rivin tunnus (ID) ja Edeltäjät (esim. 3, 5FS+2), jolloin tehtävien väliset riippuvuudet tuodaan. Sarakekartoitus muistetaan samanotsikkoisille taulukoille.</p>' +
-    '<textarea id="schTxt" placeholder="Tehtävä\tAlku\tLoppu\tSijainti alku\tSijainti loppu"></textarea><div class="row2"><button type="button" id="schParse">Jäsennä</button><label>tai Excel- / CSV- / MS Project XML -tiedosto <input type="file" id="schFile" accept=".xlsx,.csv,.txt,.tsv,.xml"></label><button type="button" id="schClose">Sulje</button></div><div id="schBody"></div></div>';
+    '<h3>Tuo</h3><p class="ok" style="margin:0 0 6px">Kopioi taulukko (esim. Excelistä) otsikkorivi mukaan ja liitä alle, tai avaa CSV-tiedosto. Tuonti lisää tehtävät nykyisen aikataulun perään. Päivämäärät: 5.1.2027, 5.1. tai 2027-01-05. Rivi, jonka sijainti löytyy projektin sijainneista, tulee sijaintitehtäväksi, muut sijaintittomiksi. XML-aikataulutiedosto (.xml) luetaan suoraan: hierarkia (Taso), WBS, päivämäärät, kesto ja edeltäjät. Sarakkeille voi antaa roolit Rivin tunnus (ID) ja Edeltäjät (esim. 3, 5FS+2), jolloin tehtävien väliset riippuvuudet tuodaan. Sarakekartoitus muistetaan samanotsikkoisille taulukoille.</p>' +
+    '<textarea id="schTxt" placeholder="Tehtävä\tAlku\tLoppu\tSijainti alku\tSijainti loppu"></textarea><div class="row2"><button type="button" id="schParse">Jäsennä</button><label>tai Excel- / CSV- / XML-tiedosto <input type="file" id="schFile" accept=".xlsx,.csv,.txt,.tsv,.xml"></label><button type="button" id="schClose">Sulje</button></div><div id="schBody"></div></div>';
   document.body.appendChild(schBox);
   function schExport(mode) {
     const H = mode === 'locs' ? ['Littera', 'Tehtävä', 'Sijainti', 'Alku', 'Loppu', 'Kesto (pv)', 'Määrä', 'Yksikkö', 'Toteuma %', 'Taso'] : ['Littera', 'Tehtävä', 'Alku', 'Loppu', 'Kesto (pv)', 'Sijainti alku', 'Sijainti loppu', 'Määrä', 'Yksikkö', 'Työryhmä', 'Toteuma %', 'Taso'];
@@ -2629,7 +2629,7 @@ const XLS = (() => {
   schBox.addEventListener('change', e => {
     const t = e.target;
     if (t.dataset && t.dataset.sr != null) { SCH.roles[+t.dataset.sr] = t.value; if (t.value !== 'skip') SCH.roles = SCH.roles.map((r, j) => j !== +t.dataset.sr && r === t.value ? 'skip' : r); schMapSet(); schDraw(); return; }
-    if (t.id === 'schFile' && t.files && t.files[0] && /\.xml$/i.test(t.files[0].name)) { const fr = new FileReader(); fr.onload = () => { try { const rows = mspToRows(String(fr.result || '')), tx = schTsv(rows); schBox.querySelector('#schTxt').value = tx; schLoad(tx); } catch (er) { schBox.querySelector('#schBody').innerHTML = '<p class="w">XML-tiedostoa ei voitu lukea MS Project -tiedostona (' + esc(er.message || er) + ').</p>'; } }; fr.readAsText(t.files[0], 'utf-8'); return; }
+    if (t.id === 'schFile' && t.files && t.files[0] && /\.xml$/i.test(t.files[0].name)) { const fr = new FileReader(); fr.onload = () => { try { const rows = mspToRows(String(fr.result || '')), tx = schTsv(rows); schBox.querySelector('#schTxt').value = tx; schLoad(tx); } catch (er) { schBox.querySelector('#schBody').innerHTML = '<p class="w">XML-tiedostoa ei voitu lukea aikataulutiedostona (' + esc(er.message || er) + ').</p>'; } }; fr.readAsText(t.files[0], 'utf-8'); return; }
     if (t.id === 'schFile' && t.files && t.files[0] && /\.xlsx$/i.test(t.files[0].name)) { const fr = new FileReader(); fr.onload = async () => { try { const rows = await XLS.read(fr.result); schBox.querySelector('#schTxt').value = schTsv(rows); schLoad(schTsv(rows)); } catch (er) { schBox.querySelector('#schBody').innerHTML = '<p class="w">Excel-tiedostoa ei voitu lukea (' + esc(er.message || er) + '). Kopioi taulukko Excelistä ja liitä se yllä olevaan kenttään.</p>'; } }; fr.readAsArrayBuffer(t.files[0]); return; }
     if (t.id === 'schFile' && t.files && t.files[0]) { const fr = new FileReader(); fr.onload = () => { let tx = String(fr.result || ''); if (tx.charCodeAt(0) === 0xfeff) tx = tx.slice(1); schBox.querySelector('#schTxt').value = tx; schLoad(tx); }; fr.readAsText(t.files[0], 'utf-8'); }
   });
@@ -4339,7 +4339,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '277'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '278'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
