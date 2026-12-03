@@ -19,6 +19,15 @@ const { chromium } = require('playwright');
   });
   ok(r.one === 25 && r.all === 25 && r.n === 6, 'yhden sijainnin kesto 25 jakautuu kaikille sijainneille: ' + JSON.stringify(r));
   ok(r.flat === 25, 'sijainniton tehtävä (25 pv) jaetaan sijainneille: ' + r.flat);
+  // tahtialue (kerros): kokonaiskesto jakautuu kerroksille tasan, vaikka osuudet poikkeavat
+  const q = await p.evaluate(() => {
+    const A = __aik(), l = A.lines.find(x => A.trade(x.trade).name === 'Elementit');
+    l.flat = false; A.setLocSel(l, new Set(A.LOCS.map(x => x.id))); A.LT.forEach((n, i) => { if (A.LT.some(c => c.par === n.id) === false) n.share = 1 + (i % 3) * 0.1; });
+    A.LOCS.forEach((x, i) => { x.share = 1 + (i % 3) * 0.2; }); l.ta = 0; l.lockC = null; l.total = 30; l.dur = 5; l.total = 30;
+    const T = A.tasks(l); const by = {}; T.forEach(t => { by[t.gk] = by[t.gk] || [t.s, t.e]; });
+    if (window.__dbg) 0; window.__sh = A.LOCS.map(x => x.share); return Object.values(by).map(v => Math.round((v[1] - v[0]) * 10) / 10);
+  });
+  const sh = await p.evaluate(() => window.__sh); ok(new Set(sh).size > 1 && q.length === 3 && q.every(d => d === 10), 'kerrokset saavat yhtä pitkän keston (osuudet eri): ' + JSON.stringify([q, sh]));
   ok(errs.length === 0, 'ei virheitä ' + errs.join('|'));
   await b.close(); if (fail) process.exit(1); console.log('OK');
 })();

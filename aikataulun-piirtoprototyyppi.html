@@ -586,6 +586,12 @@ function tasksCalc(l) {
     const loc = locAt(rat(r, k)), key = ta == null || !loc.path ? loc.id : loc.path[Math.min(ta, loc.path.length - 1)], lu = units[units.length - 1];
     if (ta != null && lu && lu.key === key) lu.ks.push(k); else units.push({ key: key, ks: [k] });
   }
+  // tahtialueet (esim. kerrokset) saavat kokonaiskeston tasan, vaikka niiden alasijaintien osuudet poikkeaisivat toisistaan (takttiaika on sama joka alueella)
+  let eq = null;
+  if (ta != null && dist && units.length > 1 && !units.some(u => l.ov && l.ov[u.key] && l.ov[u.key].d != null)) {
+    let okE = true, P = 0; units.forEach(u => u.ks.forEach(k => { if (dist[k] == null) okE = false; else P += dist[k]; }));
+    if (okE) { eq = []; let acc = 0; units.forEach((u, i) => { const dq = i < units.length - 1 ? r1(P / units.length) : r1(P - acc); acc += dq; eq.push(dq); }); }
+  }
   units.forEach((u, ui) => {
     const mem = u.ks.map(k => {
       const idx = rat(r, k), loc = locAt(idx), o = (l.ov && l.ov[loc.id]) || {}, qk = o.q != null ? o.q : q * shr(l, loc);
@@ -593,7 +599,7 @@ function tasksCalc(l) {
       return { idx: idx, loc: loc, o: o, qk: qk, d: d, raw: l.dur * shr(l, loc), def: o.d == null && lc == null && !(dist && dist[k] != null) };
     });
     const grouped = ta != null && (mem.length > 1 || u.key !== mem[0].loc.id), o = grouped ? ((l.ov && l.ov[u.key]) || {}) : mem[0].o;
-    const d = grouped ? Math.min(N_DAYS, o.d != null ? o.d : (mem.every(m => m.def) ? Math.max(MIN_D, r1(mem.reduce((a, m) => a + m.raw, 0))) : mem.reduce((a, m) => a + m.d, 0))) : mem[0].d;
+    const d = eq ? Math.max(MIN_D, eq[ui]) : grouped ? Math.min(N_DAYS, o.d != null ? o.d : (mem.every(m => m.def) ? Math.max(MIN_D, r1(mem.reduce((a, m) => a + m.raw, 0))) : mem.reduce((a, m) => a + m.d, 0))) : mem[0].d;
     const sh = ui === 0 ? 0 : (o.shift || 0);
     const s = ui === 0 ? l.start : r1(Math.max(prevS, prevEnd + l.gap + sh)); // negatiivinen viive = päällekkäisyys, mutta ei ennen edellisen alkua
     const qs = mem.reduce((a, m) => a + m.qk, 0), G = (lc != null && o.d == null) ? lc : needCrew(qs, l.prod, d);
@@ -4351,7 +4357,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '292'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '293'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
