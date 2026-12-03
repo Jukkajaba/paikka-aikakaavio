@@ -274,6 +274,7 @@ body.ctrl-held #chart [data-role="depend"], body.ctrl-held #gantt [data-gr="gdep
 
   #welcome{position:fixed;inset:0;z-index:12;display:none;align-items:center;justify-content:center;pointer-events:none;padding:12px}
   #welcome.on{display:flex}
+  body:has(#impBox.on, #schBox.on, #bugBox.on) #welcome.on{display:none}
   #welcome .wl{pointer-events:auto;background:var(--panel);border:1px solid var(--grid2);border-radius:12px;box-shadow:0 10px 36px rgba(0,0,0,.35);max-width:760px;width:100%;padding:22px 24px;max-height:100%;overflow:auto}
   #welcome h2{margin:0 0 2px;font-size:19px}#welcome .sub{margin:0 0 16px;opacity:.75;font-size:13px}
   #welcome .wb{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
@@ -4338,7 +4339,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '275'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '276'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
