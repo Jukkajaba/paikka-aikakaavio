@@ -2590,7 +2590,7 @@ const XLS = (() => {
       if (s == null && e != null && it.dur) s = Math.max(0, e - it.dur);
       if (s == null) s = seqS;
       if (e == null) e = s + (it.dur || 5); if (e <= s) e = s + 1;
-      const t = newTrade(); t.name = it.name.slice(0, isLoc ? 24 : 40); if (it.unit) t.unit = it.unit.slice(0, 6); if (it.qty) t.qty = it.qty; if (it.code && litOf(it.code)) t.lit = litOf(it.code); if (!isLoc) t.flat = true;
+      const t = newTrade(); t.name = it.name.slice(0, isLoc ? 24 : 40); if (it.unit) t.unit = it.unit.slice(0, 6); if (it.qty) t.qty = it.qty; else if (!isLoc) t.qty = 0; if (it.code && litOf(it.code)) t.lit = litOf(it.code); if (!isLoc) t.flat = true;
       const l = { id: nextId++, trade: t.id, from: null, to: null, start: s, dur: Math.max(1, e - s), gap: 0, qty: it.qty || t.qty, prod: t.prod, ov: {}, ord: (ord += 10) };
       if (it.crew) l.agreed = it.crew;
       if (isLoc) { const ix = ids.map(idx), a = Math.min.apply(null, ix), b = Math.max.apply(null, ix); setSpan(l, s, LOCS[a].id, e, LOCS[b].id); nLoc++; }
@@ -2634,7 +2634,7 @@ const XLS = (() => {
     if (t.id === 'schFile' && t.files && t.files[0] && /\.xlsx$/i.test(t.files[0].name)) { const fr = new FileReader(); fr.onload = async () => { try { const rows = await XLS.read(fr.result); schBox.querySelector('#schTxt').value = schTsv(rows); schLoad(schTsv(rows)); } catch (er) { schBox.querySelector('#schBody').innerHTML = '<p class="w">Excel-tiedostoa ei voitu lukea (' + esc(er.message || er) + '). Kopioi taulukko Excelistä ja liitä se yllä olevaan kenttään.</p>'; } }; fr.readAsArrayBuffer(t.files[0]); return; }
     if (t.id === 'schFile' && t.files && t.files[0]) { const fr = new FileReader(); fr.onload = () => { let tx = String(fr.result || ''); if (tx.charCodeAt(0) === 0xfeff) tx = tx.slice(1); schBox.querySelector('#schTxt').value = tx; schLoad(tx); }; fr.readAsText(t.files[0], 'utf-8'); }
   });
-  window.__aik = () => ({ dupLine: dupLine, addFlat: addFlatTask, milesF: () => miles, applyAreas: () => { applyAreas(); syncLocs(); }, gApply: gApply, gCell: gCell, gRowsF: () => gRows, cpm: () => CPM ? { n: CPM.n, crit: CPM.crit.size, dep: CPM.depCrit.size, end: CPM.end, flt: [...CPM.flt.values()] } : null, lines: lines, groups: groups, tasks: tasks, totalQty: totalQty, LOCS: LOCS, trade: trade, selLoc: selLoc, selId: selId, deps: deps, LT: LT, TRADES: TRADES, gRows: gRows, prtDoc: buildPrintDoc, schExport: schExport, schTsv: schTsv, schLoad: schLoad, XLS: XLS, schApply: schApply, SCH: SCH, stateObj: () => stateObj() });
+  window.__aik = () => ({ gIndent: gIndent, gOutdent: gOutdent, dupLine: dupLine, addFlat: addFlatTask, milesF: () => miles, applyAreas: () => { applyAreas(); syncLocs(); }, gApply: gApply, gCell: gCell, gRowsF: () => gRows, cpm: () => CPM ? { n: CPM.n, crit: CPM.crit.size, dep: CPM.depCrit.size, end: CPM.end, flt: [...CPM.flt.values()] } : null, lines: lines, groups: groups, tasks: tasks, totalQty: totalQty, LOCS: LOCS, trade: trade, selLoc: selLoc, selId: selId, deps: deps, LT: LT, TRADES: TRADES, gRows: gRows, prtDoc: buildPrintDoc, schExport: schExport, schTsv: schTsv, schLoad: schLoad, XLS: XLS, schApply: schApply, SCH: SCH, stateObj: () => stateObj() });
   window.__aik0 = window.__aik; window.__aik = function () { const o = window.__aik0.apply(this, arguments); o.unlockQty = id => qUnl.add(id); return o; };
   document.getElementById('impBtn').addEventListener('click', () => { impBox.classList.add('on'); });
   impBox.addEventListener('change', e => {
@@ -2740,7 +2740,7 @@ const XLS = (() => {
     renumCont(target); renumCont(cont); return target;
   }
   function gRevertGroup(g, start) { // sisennyksellä syntynyt ylätehtävä ilman alatehtäviä muuttuu takaisin tavalliseksi tehtäväksi
-    const t = newTrade(); t.name = g.name; t.flat = true;
+    const t = newTrade(); t.name = g.name; t.flat = true; t.qty = 0; // ilman sijaintia oleva tehtävä: määrä 0 (ei newTrade():n oletusta 100)
     const n = { id: nextId++, trade: t.id, from: null, to: null, start: g.ps != null ? g.ps : (start || 0), dur: 5, gap: 0, qty: t.qty, prod: t.prod, ov: {}, flat: true, ord: g.ord }; if (g.parent && gById(g.parent)) n.grp = g.parent; fit(n); lines.push(n);
     deps.forEach(d => { if (isGref(d.a) && d.a.g === g.id) d.a = { l: n.id }; if (isGref(d.b) && d.b.g === g.id) d.b = { l: n.id }; });
     groups = groups.filter(x => x !== g); delete gClosed['K' + g.id]; if (selGrp === g.id) { selGrp = null; selId = n.id; } return n;
@@ -4335,7 +4335,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '283'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '284'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
