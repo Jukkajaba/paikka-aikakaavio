@@ -8,7 +8,7 @@ await p.locator('#gantt [data-gi="0"]').first().click({position:{x:300,y:10},for
 // open tasks details if collapsed
 const det=p.locator('#panel details');if(await det.count()&&!(await det.first().evaluate(d=>d.open)))await det.first().locator('summary').click();
 // set total 29.4 -> per-location 4.9
-await p.click('[data-act="tctl"]');
+await p.click('[data-act="dedit"]');
 await p.fill('#f-total','29.4');await p.dispatchEvent('#f-total','change');
 console.log('total29.4',await rows());
 await p.locator('[data-act="dur+"]').first().click();
@@ -17,7 +17,7 @@ await p.locator('[data-act="dur+"]').first().click();
 console.log('dur+ (5->6)',await p.locator('input[data-field="dur-v"]').inputValue());
 await p.fill('input[data-field="dur-v"]','4.9');await p.dispatchEvent('input[data-field="dur-v"]','change');
 console.log('typed 4.9',await rows(),'| field',await p.locator('input[data-field="dur-v"]').inputValue());
-await p.click('[data-act="tctl"]');
+await p.click('[data-act="dedit"]');
 const td=p.locator('input[data-field="tdur-v"]').nth(1);
 await td.fill('3.3');await td.dispatchEvent('change');
 console.log('task2 typed 3.3',await rows());

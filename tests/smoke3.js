@@ -5,7 +5,7 @@ await p.addInitScript(() => { window.__drawOn0 = true; }); await p.goto('file://
  
 await p.click('[data-ptog=list]');await p.click('#listCard .item >> nth=4');
 console.log('before',await p.inputValue('#f-total'));
-if((await p.getAttribute('[data-act="tctl"]','aria-pressed'))!=='true')await p.click('[data-act="tctl"]');await p.fill('#f-total','33');await p.dispatchEvent('#f-total','change');
+if(await p.locator('[data-act="dedit"][aria-pressed="false"]').count())await p.click('[data-act="dedit"]');await p.fill('#f-total','33');await p.dispatchEvent('#f-total','change');
 console.log('after',await p.inputValue('#f-total'),await p.textContent('#panel .meta'));
 await p.click('#panel summary');
 console.log(await p.$$eval('#panel .task .tmeta',e=>e.map(x=>x.textContent)));

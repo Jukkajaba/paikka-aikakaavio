@@ -11,13 +11,13 @@ const eb=await p.locator('#gantt [data-gr="gend"][data-gi="2"]').boundingBox();
 await p.mouse.move(eb.x+eb.width/2,eb.y+eb.height/2);await p.mouse.down();await p.mouse.move(eb.x+eb.width/2+40,eb.y+eb.height/2,{steps:3});await p.mouse.up();
 console.log('child2 ext',await rows(),'| field',await p.inputValue('#f-total'));
 // turn on
-await p.click('[data-act="tctl"]');
-console.log('on: disabled',await p.locator('#f-total').isDisabled(),'btn',await p.locator('[data-act="tctl"]').innerText(),'summary handle',await p.locator('#gantt [data-gr="gend"][data-gi="0"]').count());
+await p.click('[data-act="dedit"]');
+console.log('on: disabled',await p.locator('#f-total').isDisabled(),'btn',await p.locator('[data-act="dedit"]').innerText(),'summary handle',await p.locator('#gantt [data-gr="gend"][data-gi="0"]').count());
 await p.fill('#f-total','30');await p.dispatchEvent('#f-total','change');
 console.log('total30',await rows());
 const sb=await p.locator('#gantt [data-gr="gend"][data-gi="0"]').boundingBox();
 await p.mouse.move(sb.x+sb.width/2,sb.y+sb.height/2);await p.mouse.down();await p.mouse.move(sb.x+sb.width/2+40,sb.y+sb.height/2,{steps:3});await p.mouse.up();
 console.log('summary drag',await rows());
-await p.click('[data-act="tctl"]');
+await p.click('[data-act="dedit"]');
 console.log('off again: disabled',await p.locator('#f-total').isDisabled(),await rows());
 console.log('errors',errs);await b.close();})();

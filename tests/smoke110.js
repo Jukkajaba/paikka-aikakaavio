@@ -11,7 +11,7 @@ const { chromium } = require('playwright');
   const last = await p.evaluate(() => __aik().lines.length - 1);
   await p.evaluate(() => { const g = document.getElementById('ganttScroll'); g.scrollTop = g.scrollHeight; }); await p.waitForTimeout(300);
   await p.locator('#gantt [data-gi="' + (await p.evaluate(() => { const r = [...document.querySelectorAll('#gantt [data-gi]')]; return r.length ? r[r.length - 1].dataset.gi : 0; })) + '"]').first().click({ position: { x: 300, y: 10 }, force: true }); await p.waitForTimeout(300);
-  const f = p.locator('#f-total'); ok(await f.count() === 1, 'total field exists');
+  const f = p.locator('#f-total'); ok(await f.count() === 1, 'total field exists'); await p.click('[data-act="dedit"]'); await p.waitForTimeout(150);
   if (await f.count()) {
     ok(await f.isEnabled(), 'total enabled');
     await f.fill('30'); await f.dispatchEvent('change'); await p.waitForTimeout(250);

@@ -9,11 +9,11 @@ await p.locator('#gantt [data-gi="0"]').first().click({position:{x:300,y:10},for
 const eb=await p.locator('#gantt [data-gr="gend"][data-gi="3"]').boundingBox();
 await p.mouse.move(eb.x+eb.width/2,eb.y+eb.height/2);await p.mouse.down();await p.mouse.move(eb.x+eb.width/2+60,eb.y+eb.height/2,{steps:3});await p.mouse.up();
 console.log('messy   ',await rows());
-if((await p.getAttribute('[data-act="tctl"]','aria-pressed'))!=='true')await p.click('[data-act="tctl"]');await p.fill('#f-total','28');await p.dispatchEvent('#f-total','change');
+if(await p.locator('[data-act="dedit"][aria-pressed="false"]').count())await p.click('[data-act="dedit"]');await p.fill('#f-total','28');await p.dispatchEvent('#f-total','change');
 console.log('total 28',await rows());
-if((await p.getAttribute('[data-act="tctl"]','aria-pressed'))!=='true')await p.click('[data-act="tctl"]');await p.fill('#f-total','30');await p.dispatchEvent('#f-total','change');
+if(await p.locator('[data-act="dedit"][aria-pressed="false"]').count())await p.click('[data-act="dedit"]');await p.fill('#f-total','30');await p.dispatchEvent('#f-total','change');
 console.log('total 30',await rows());
-if((await p.getAttribute('[data-act="tctl"]','aria-pressed'))!=='true')await p.click('[data-act="tctl"]');await p.fill('#f-total','31.5');await p.dispatchEvent('#f-total','change');
+if(await p.locator('[data-act="dedit"][aria-pressed="false"]').count())await p.click('[data-act="dedit"]');await p.fill('#f-total','31.5');await p.dispatchEvent('#f-total','change');
 console.log('total31.5',await rows(), '| field', await p.inputValue('#f-total'));
 await p.click('#vFlow');await p.waitForTimeout(200);
 console.log('flow ok',await p.locator('#chart path').count()>0,'summary',(await p.locator('#summary').innerText()).replace(/\n/g,' '));
