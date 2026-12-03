@@ -25,7 +25,16 @@ const { chromium } = require('playwright');
   await p.evaluate(() => { const A = __aik(), l = A.lines.find(x => A.trade(x.trade).name === 'Levytys'), i = A.gRowsF().findIndex(r => r.nh && r.pl === l.id && /Kerros 2/.test(r.label)); const el = document.querySelector('#gantt rect[data-gi="' + i + '"]'); const b = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: b.left + 30 + (A.gRowsF()[i].lvl || 0) * 12 - 20, clientY: b.top + 5 })); });
   await p.waitForTimeout(300);
   const g2 = await p.evaluate(() => { const A = __aik(), l = A.lines.find(x => A.trade(x.trade).name === 'Levytys'); return A.gRowsF().filter(r => !r.g && r.line === l.id).length; });
+  const g3 = await p.evaluate(() => { const A = __aik(), l = A.lines.find(x => A.trade(x.trade).name === 'Levytys'); return A.gRowsF().filter(r => !r.g && r.line === l.id).map(r => [r.s, r.e]); });
+  ok(g3.length === 2 && g3[0][0] === 0 && g3[0][1] === g3[1][0] && g3[1][1] === 40, 'avatun kerroksen asunnot peräkkäin, kesto jakautuu: ' + JSON.stringify(g3));
   ok(g2 === 2, 'kerroksen voi avata ▸ ja asunnot näkyvät: ' + g2);
+  // Delete valitulla aluerivillä poistaa vain alueen sijainteineen
+  await p.evaluate(() => { const A = __aik(), l = A.lines.find(x => A.trade(x.trade).name === 'Levytys'); l.from = A.LOCS[0].id; l.to = A.LOCS[A.LOCS.length - 1].id; delete l.skip; delete l.ta; l.total = null; });
+  await p.click('#vFlow').catch(() => { }); await p.click('#vGantt'); await p.waitForTimeout(400);
+  await p.evaluate(() => { const A = __aik(), l = A.lines.find(x => A.trade(x.trade).name === 'Levytys'), i = A.gRowsF().findIndex(r => r.nh && r.pl === l.id && /Kerros 2/.test(r.label)); const el = document.querySelector('#gantt rect[data-gi="' + i + '"]'); const b = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: b.left + 12 + (A.gRowsF()[i].lvl || 0) * 12 + 60, clientY: b.top + 5 })); });
+  await p.waitForTimeout(300); await p.evaluate(() => document.activeElement && document.activeElement.blur()); await p.keyboard.press('Delete'); await p.waitForTimeout(300);
+  const d1 = await p.evaluate(() => { const A = __aik(), l = A.lines.find(x => A.trade(x.trade).name === 'Levytys'); return l ? A.tasks(l).map(t => t.locId) : null; });
+  ok(d1 && d1.length === 4 && !d1.includes('l105') && !d1.includes('l106'), 'Delete aluerivillä poistaa vain alueen: ' + JSON.stringify(d1));
   ok(errs.length === 0, 'ei sivun virheitä ' + errs.join('|'));
   await b.close(); if (fail) process.exit(1); console.log('OK');
 })();

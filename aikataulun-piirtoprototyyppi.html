@@ -1903,7 +1903,10 @@ const XLS = (() => {
     if (l.flat) { rows.push({ g: false, flat: true, label: t.name, s: ts[0].s, e: lineEnd(l), crew: crewOf(l), max: mx, col: l.trade, line: l.id, locId: ts[0].locId, lvl: lvl, pg: pg, pct: actOf(l, ts[0]).pct, act: actOf(l, ts[0]) }); return; }
     rows.push({ g: true, key: key, closed: closed, label: t.name, s: ts[0].s, e: locHid.size ? ts.reduce((m, x) => Math.max(m, x.e), 0) : lineEnd(l), crew: locHid.size ? ts.reduce((m, x) => Math.max(m, x.crew), 1) : crewOf(l), max: mx, col: l.trade, line: l.id, lvl: lvl, pg: pg, pct: pctOfTasks(ts.map(k => ({ l: l, k: k }))), act: lineAct(l, ts) });
     if (closed) return;
-    if (!ts.some(x => gAnc(x.locId).A.length)) { ts.forEach(x => rows.push({ g: false, label: x.name || (t.name + ', ' + LOCS[x.loc].name), s: x.s, e: x.e, crew: x.crew, max: mx, col: l.trade, line: l.id, locId: x.locId, lvl: lvl, pg: pg, pct: actOf(l, x).pct, act: actOf(l, x) })); return; }
+    // tahtialueen jäsenet: alueen kesto jakautuu jäsensijainneille peräkkäin (alueen rivi näyttää koko jakson)
+    const sq = new Map(); { const tot = {}, acc = {}; ts.forEach(x => { if (x.gn > 1) tot[x.gk] = (tot[x.gk] || 0) + (x.rd || 0); }); ts.forEach(x => { if (x.gn > 1 && tot[x.gk] > 0) { const a = acc[x.gk] || 0, w = x.e - x.s; sq.set(x, { s: r1(x.s + w * a / tot[x.gk]), e: r1(x.s + w * (a + x.rd) / tot[x.gk]) }); acc[x.gk] = a + x.rd; } }); }
+    const q1 = x => sq.get(x) || x;
+    if (!ts.some(x => gAnc(x.locId).A.length)) { ts.forEach(x => rows.push({ g: false, label: x.name || (t.name + ', ' + LOCS[x.loc].name), s: q1(x).s, e: q1(x).e, crew: x.crew, max: mx, col: l.trade, line: l.id, locId: x.locId, lvl: lvl, pg: pg, pct: actOf(l, x).pct, act: actOf(l, x) })); return; }
     const agg = new Map(); // yläsolmujen yhteenvedot tämän viivan sisällä
     ts.forEach(x => gAnc(x.locId).A.forEach(n => { const o = agg.get(n.id); if (!o) agg.set(n.id, { s: x.s, e: x.e, crew: x.crew, ts: [x] }); else { o.ts.push(x); o.s = Math.min(o.s, x.s); o.e = Math.max(o.e, x.e); o.crew = Math.max(o.crew, x.crew); } }));
     let shown = [];
@@ -1915,7 +1918,7 @@ const XLS = (() => {
       const hid = A.findIndex((n, j) => nc(j, n));
       for (let j = k; j < A.length; j++) { if (hid >= 0 && j > hid) break; const n = A[j], o = agg.get(n.id); rows.push({ g: true, nh: true, key: key + 'N' + n.id, closed: nc(j, n), nid: n.id, pl: l.id, label: n.name, lvl: base + j, s: o.s, e: o.e, crew: o.crew, max: mx, col: l.trade, pg: pg, pct: pctOfTasks(o.ts.map(k => ({ l: l, k: k }))), act: lineAct(l, o.ts), qsum: o.ts.reduce((a, k) => a + (k.qty || 0), 0) }); }
       if (hid >= 0) return;
-      rows.push({ g: false, label: x.name || (gAnc(x.locId).leaf || LOCS[x.loc].name), s: x.s, e: x.e, crew: x.crew, max: mx, col: l.trade, line: l.id, locId: x.locId, lvl: base + A.length, pg: pg, pct: actOf(l, x).pct, act: actOf(l, x) });
+      rows.push({ g: false, label: x.name || (gAnc(x.locId).leaf || LOCS[x.loc].name), s: q1(x).s, e: q1(x).e, crew: x.crew, max: mx, col: l.trade, line: l.id, locId: x.locId, lvl: base + A.length, pg: pg, pct: actOf(l, x).pct, act: actOf(l, x) });
     });
   }
   function pushGroupRows(rows, g, lvl, pg) {
@@ -4212,6 +4215,10 @@ const XLS = (() => {
     if (selGrp && selId == null && (e.key === 'Delete' || e.key === 'Backspace') && groups.some(x => x.id === selGrp)) { e.preventDefault(); act('grpdel', selGrp); return; } // ylätehtävän poisto: tehtävät säilyvät
     const l = byId(selId); if (!l) return;
     if ((e.key === 'Delete' || e.key === 'Backspace') && view === 'gantt' && !l.flat && selLoc && selLoc.l === l.id) { e.preventDefault(); gRemoveLoc(l, selLoc.loc); return; } // valittu sijaintirivi: poistuu vain sijainti, ei koko tehtävä
+    if ((e.key === 'Delete' || e.key === 'Backspace') && view === 'gantt' && !l.flat && selNode && selNode.sid === selId && selNode.sg === selGrp && (selNode.l == null || selNode.l === l.id)) { // valittu aluerivi (esim. Kerros 1): poistuu alue sijainteineen, ei koko tehtävä
+      const ids = tasks(l).map(t => t.locId), gone = new Set(tasks(l).filter(t => gAnc(t.locId).A.some(n => n.id === selNode.nid)).map(t => t.locId)), rest = ids.filter(x => !gone.has(x));
+      if (gone.size && rest.length) { e.preventDefault(); pushUndo(snapshot()); l.total = null; gone.forEach(x => { if (l.ov) delete l.ov[x]; }); setLocSel(l, new Set(rest)); fit(l); pruneDeps(); selNode = null; selLoc = null; selDep = null; render(); return; }
+    }
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); act('del', l.id); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault(); pushUndo(snapshot());
@@ -4341,7 +4348,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '289'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '291'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
