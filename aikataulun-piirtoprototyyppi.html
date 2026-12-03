@@ -3290,7 +3290,7 @@ const XLS = (() => {
         '<label style="display:block"><input type="checkbox" data-field="locflat" data-id="' + l.id + '"' + (l.flat ? ' checked' : '') + '> Ei sijaintia</label>' +
         '<div style="margin:2px 0"><button type="button" data-act="locall" data-id="' + l.id + '">Kaikki</button></div>' +
         LT.map(n => { const lv = leavesOf(n), on = lv.filter(x => act.has(x)).length, isLeaf = !hasKid.has(n.id);
-          return '<label style="display:block;padding-left:' + depth(n) * 14 + 'px"><input type="checkbox" ' + (isLeaf ? 'data-field="locsel" data-loc="' + esc(n.id) + '"' : 'data-field="locselg" data-ids="' + esc(lv.join(',')) + '"') + ' data-id="' + l.id + '"' + (on === lv.length && on ? ' checked' : '') + (!isLeaf && on > 0 && on < lv.length ? ' data-partial="1"' : '') + '> ' + (isLeaf ? '' : '<b>') + esc(n.name) + (isLeaf ? '' : '</b>') + '</label>'; }).join('') + '</div>';
+          return '<div class="flr" style="padding-left:' + depth(n) * 14 + 'px"><label><input type="checkbox" ' + (isLeaf ? 'data-field="locsel" data-loc="' + esc(n.id) + '"' : 'data-field="locselg" data-ids="' + esc(lv.join(',')) + '"') + ' data-id="' + l.id + '"' + (on === lv.length && on ? ' checked' : '') + (!isLeaf && on > 0 && on < lv.length ? ' data-partial="1"' : '') + '> ' + (isLeaf ? '' : '<b>') + esc(n.name) + (isLeaf ? '' : '</b>') + '</label><button type="button" class="fonly" data-act="loconly" data-id="' + l.id + '" data-ids="' + esc(lv.join(',')) + '" title="Valitse vain tämä (ja sen alla olevat)">vain</button></div>'; }).join('') + '</div>';
     }
     return h;
   }
@@ -4034,6 +4034,7 @@ const XLS = (() => {
     if (a === 'deplag+' || a === 'deplag-') { const d = deps.find(x => String(x.id) === String(id)); if (!d) return; pushUndo(snapshot()); d.lag = clamp((d.lag || 0) + (a === 'deplag+' ? 1 : -1), -60, 60); render(); return; }
     if (a === 'depdel') { pushUndo(snapshot()); deps = deps.filter(d => String(d.id) !== String(id)); selDep = null; render(); return; }
     if (a === 'locopen') { locListOpen = !locListOpen; render(); return; }
+    if (a === 'loconly') { const l0 = byId(id), ids = String((ds && ds.ids) || '').split(',').filter(Boolean); if (l0 && ids.length) { pushUndo(snapshot()); setLocSel(l0, new Set(ids)); render(); } return; }
     if (a === 'locall') { const l0 = byId(id); if (l0) { pushUndo(snapshot()); setLocSel(l0, new Set(LOCS.map(x => x.id))); render(); } return; }
     if (a === 'select') { const l0 = byId(id); selId = l0 ? l0.id : null; selGrp = null; render(); return; }
     if (a.indexOf('loc') === 0) {
@@ -4338,7 +4339,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '286'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '287'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
