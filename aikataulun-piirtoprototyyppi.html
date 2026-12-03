@@ -697,7 +697,7 @@ function violations(lines) {
   }
   return out.sort((p, q) => p.at - q.at);
 }
-// resurssityypit: pääresurssi määrää keston (määrä ÷ (tuottavuus × resurssien lkm)); oletus = työntekijät
+// resurssityypit: pääresurssi määrää keston (määrä ÷ (työsaavutus × resurssien lkm)); oletus = työntekijät
 const DEF_RES = () => [{ id: 'hlo', name: 'Työntekijät', unit: 'hlö' }];
 let RES = DEF_RES();
 const resById = id => RES.find(r => r.id === id) || RES[0];
@@ -974,7 +974,7 @@ function qlNum(s) { if (s == null) return null; const x = String(s).replace(/[\s
 function qlGuess(grid) {
   const n = grid.reduce((m, r) => Math.max(m, r.length), 0), roles = [], H = [
     ['code', /^(littera|tunnus|koodi|nro|nr\.?|jnro)$/i], ['name', /(suorite|nimike|nimi|kuvaus|työlaji|tehtävä|selite)/i],
-    ['qty', /^(määrä|maara|yhteensä|yht\.?|kokonaismäärä|kok\.? ?määrä)$/i], ['unit', /^(yksikkö|yks\.?|unit)$/i], ['locname', /^(sijainti|osa-alue|alue|tila)$/i], ['prod', /^(tuottavuus|tuott\.?|prod\.?|tuotto)$/i], ['crew', /^(hlö|henkilöä|työryhmä|crew|miehitys|henkilömäärä)$/i]];
+    ['qty', /^(määrä|maara|yhteensä|yht\.?|kokonaismäärä|kok\.? ?määrä)$/i], ['unit', /^(yksikkö|yks\.?|unit)$/i], ['locname', /^(sijainti|osa-alue|alue|tila)$/i], ['prod', /^(työsaavutus|työs\.?|tuottavuus|tuott\.?|prod\.?|tuotto)$/i], ['crew', /^(hlö|henkilöä|työryhmä|crew|miehitys|henkilömäärä)$/i]];
   const first = grid[0] || [];
   const head = first.some(c => c && H.some(h => h[1].test(c))) && !first.some(c => qlNum(c) != null) ? 0 : -1;
   const data = grid.slice(head >= 0 ? 1 : 0);
@@ -1804,7 +1804,7 @@ const XLS = (() => {
   // tehtävärivien rakennus: yksi viiva (ylärivi + sijaintirivit), lvl = sisennystaso
   // Gantt-taulukon sarakkeet: valittavissa ja muokattavissa
   const litOf = (c, n) => String(c == null ? '' : c).replace(/\D/g, '').slice(0, n || 4); // littera: suoritteella kaikki (enintään 4) numerot, rakenneosalla (ylätehtävä) kaksi ensimmäistä
-  const COLDEF = { lit: { l: 'Littera', w: 56 }, dur: { l: 'Kesto', w: 48 }, start: { l: 'Alku', w: 58 }, end: { l: 'Loppu', w: 58 }, qty: { l: 'Määrä', w: 86 }, crew: { l: 'Resurssi', w: 68 }, agreed: { l: 'Sovittu', w: 58 }, extra: { l: 'Lisätunnit', w: 70 }, prod: { l: 'Tuott.', w: 56 } };
+  const COLDEF = { lit: { l: 'Littera', w: 56 }, dur: { l: 'Kesto', w: 48 }, start: { l: 'Alku', w: 58 }, end: { l: 'Loppu', w: 58 }, qty: { l: 'Määrä', w: 86 }, crew: { l: 'Resurssi', w: 68 }, agreed: { l: 'Sovittu', w: 58 }, extra: { l: 'Lisätunnit', w: 70 }, prod: { l: 'Työs.', w: 56 } };
   const COLORDER = ['lit', 'dur', 'start', 'end', 'qty', 'crew', 'agreed', 'extra', 'prod'], COLDEFAULT = ['dur', 'start', 'end', 'qty', 'crew'];
   const vCols = () => COLORDER.filter(k => gCols.indexOf(k) >= 0);
   function gCell(r, key) { // solun teksti
@@ -2360,7 +2360,7 @@ const XLS = (() => {
     const g = geo(), r = ref.getBoundingClientRect(), frac = clamp((e.clientX - r.left - g.LEFT) / Math.max(1, g.visD * g.dayW), 0, 1);
     zoomVis(Math.min(gVisW, N_WEEKS) * (e.deltaY > 0 ? 1.25 : 1 / 1.25), frac);
   }, { passive: false }));
-  // kopioi tehtävä (oikean napin valikko): sama väri, määrä, tuottavuus, kesto ja ylätehtävä; alkaa alkuperäisen perästä; riippuvuuksia ja toteumaa ei kopioida
+  // kopioi tehtävä (oikean napin valikko): sama väri, määrä, työsaavutus, kesto ja ylätehtävä; alkaa alkuperäisen perästä; riippuvuuksia ja toteumaa ei kopioida
   function dupLine(lid) {
     const l = byId(lid); if (!l) return null; pushUndo(snapshot()); ensureOrd();
     const c = JSON.parse(JSON.stringify(l)); c.id = nextId++;
@@ -2395,7 +2395,7 @@ const XLS = (() => {
   const impProd = i => IMP.prod[i] != null ? IMP.prod[i] : IMP.dProd;
   const IMP = { lm: null, grid: null, g: null, roles: [], locMap: {}, items: [], inc: {}, prod: {}, crew: {}, trade: {}, dProd: 10, dCrew: 2, cg: false, B: null };
   const impBox = document.createElement('div'); impBox.id = 'impBox';
-  impBox.innerHTML = '<div class="imp" role="dialog" aria-label="Tuo määrät"><h2>Tuo määrät</h2><p class="ok" style="margin:0 0 6px">Kopioi Excelistä taulukko (otsikkorivi mukaan) ja liitä alle. Rakenne-rivi (ei määrää) muuttuu ylätehtäväksi ja suorite-rivi tehtäväksi. Sijaintisarakkeen otsikko "Kerros 1 › Asunto 1" luo kerroksen ja sen alle asunnon. Valinnaiset sarakkeet Tuottavuus ja Työryhmä asettavat suoritteen tuottavuuden ja henkilömäärän.</p><textarea id="impTxt" placeholder="Littera\tSuorite\tMäärä\tYksikkö\tKerros 1\tKerros 2"></textarea><div class="row2"><button type="button" id="impParse">Jäsennä</button><label>tai Excel- / CSV-tiedosto <input type="file" id="impFile" accept=".xlsx,.csv,.txt,.tsv"></label><button type="button" id="impClose">Sulje</button></div><div id="impBody"></div></div>';
+  impBox.innerHTML = '<div class="imp" role="dialog" aria-label="Tuo määrät"><h2>Tuo määrät</h2><p class="ok" style="margin:0 0 6px">Kopioi Excelistä taulukko (otsikkorivi mukaan) ja liitä alle. Rakenne-rivi (ei määrää) muuttuu ylätehtäväksi ja suorite-rivi tehtäväksi. Sijaintisarakkeen otsikko "Kerros 1 › Asunto 1" luo kerroksen ja sen alle asunnon. Valinnaiset sarakkeet Työsaavutus ja Työryhmä asettavat suoritteen työsaavutuksen ja henkilömäärän.</p><textarea id="impTxt" placeholder="Littera\tSuorite\tMäärä\tYksikkö\tKerros 1\tKerros 2"></textarea><div class="row2"><button type="button" id="impParse">Jäsennä</button><label>tai Excel- / CSV-tiedosto <input type="file" id="impFile" accept=".xlsx,.csv,.txt,.tsv"></label><button type="button" id="impClose">Sulje</button></div><div id="impBody"></div></div>';
   document.body.appendChild(impBox);
   function impReset() { try { impSaved = null; IMP.lm = null; IMP.grid = null; IMP.g = null; IMP.B = null; IMP.roles = []; IMP.locMap = {}; IMP.items = []; IMP.inc = {}; IMP.prod = {}; IMP.crew = {}; IMP.trade = {}; impBox.querySelector('#impTxt').value = ''; impBox.querySelector('#impBody').innerHTML = ''; } catch (e) { } }
   function impLoad(o) {
@@ -2408,7 +2408,7 @@ const XLS = (() => {
       impRebuild(); impDraw(); impSaved = o;
     } catch (err) { }
   }
-  const ROLES = [['skip', '–'], ['code', 'Littera/tunnus'], ['name', 'Suorite/nimike'], ['qty', 'Määrä'], ['unit', 'Yksikkö'], ['loc', 'Sijainti (sarake)'], ['locname', 'Sijainti (rivillä)'], ['prod', 'Tuottavuus (yks/hlö/pv)'], ['crew', 'Työryhmä (hlö)']];
+  const ROLES = [['skip', '–'], ['code', 'Littera/tunnus'], ['name', 'Suorite/nimike'], ['qty', 'Määrä'], ['unit', 'Yksikkö'], ['loc', 'Sijainti (sarake)'], ['locname', 'Sijainti (rivillä)'], ['prod', 'Työsaavutus (yks/hlö/pv)'], ['crew', 'Työryhmä (hlö)']];
   function impRebuild() {
     IMP.B = qlBuild(IMP.grid, IMP.g.head, IMP.roles, IMP.g.names);
     const leaves = LOCS.map(x => ({ id: x.id, name: x.name, own: (LT.find(n => n.id === x.id) || {}).name }));
@@ -2426,8 +2426,8 @@ const XLS = (() => {
     if (lm === 'use' && B.locNames.length) {
       h += '<p class="ok" style="margin:2px 0">Valitse jokaiselle sijainnille vastine projektista, luo se uutena tai ohita se. Voit myös luoda sijainnit itse Sijainnit-paneelissa ensin. Rivit ilman sijaintia jaetaan projektin sijainteihin.</p><table>' + B.locNames.map(n => '<tr><td>' + esc(n) + '</td><td><select data-lm="' + esc(n) + '">' + opt('new', IMP.locMap[n], '+ Luo uusi sijainti') + opt('skip', IMP.locMap[n], 'Ohita') + LOCS.map(x => opt(x.id, IMP.locMap[n], x.name)).join('') + '</select></td></tr>').join('') + '</table>';
     }
-        h += '<h3>Suoritteet</h3><div class="row2">Oletustuottavuus <input class="num" id="impDP" type="number" min="0.1" step="any" value="' + IMP.dProd + '"> yks/hlö/pv · oletustyöryhmä <input class="num" id="impDC" type="number" min="1" step="1" value="' + IMP.dCrew + '"> hlö <button type="button" id="impApplyD">Aseta kaikille</button></div><div class="row2"><label title="Paikka-aikakaaviossa näkyy ylätehtävästä vain yksi viiva, kunnes avaat sen (kaksoisklikkaus tai Ganttin ▸)"><input type="checkbox" id="impCG"' + (IMP.cg ? ' checked' : '') + '> Näytä ylätehtävät suljettuina</label></div>';
-    h += '<table><tr><th></th><th>Rakenne</th><th>Suorite</th><th>Yks.</th><th>Määrä</th><th>Tuottavuus</th><th>Hlö</th><th>Kesto</th><th>Työlaji</th><th>Huomiot</th></tr>' + IMP.items.map((it, i) => {
+        h += '<h3>Suoritteet</h3><div class="row2">Oletustyösaavutus <input class="num" id="impDP" type="number" min="0.1" step="any" value="' + IMP.dProd + '"> yks/hlö/pv · oletustyöryhmä <input class="num" id="impDC" type="number" min="1" step="1" value="' + IMP.dCrew + '"> hlö <button type="button" id="impApplyD">Aseta kaikille</button></div><div class="row2"><label title="Paikka-aikakaaviossa näkyy ylätehtävästä vain yksi viiva, kunnes avaat sen (kaksoisklikkaus tai Ganttin ▸)"><input type="checkbox" id="impCG"' + (IMP.cg ? ' checked' : '') + '> Näytä ylätehtävät suljettuina</label></div>';
+    h += '<table><tr><th></th><th>Rakenne</th><th>Suorite</th><th>Yks.</th><th>Määrä</th><th>Työsaavutus</th><th>Hlö</th><th>Kesto</th><th>Työlaji</th><th>Huomiot</th></tr>' + IMP.items.map((it, i) => {
       const p = impProd(i), c = IMP.crew[i] != null ? IMP.crew[i] : IMP.dCrew, tr = IMP.trade[i] || 'new';
       return '<tr><td><input type="checkbox" data-ii="' + i + '"' + (IMP.inc[i] ? ' checked' : '') + '></td><td>' + esc(it.rak) + '</td><td>' + esc(it.name) + '</td><td>' + esc(it.unit) + '</td><td>' + Math.round(it.total * 100) / 100 + '</td><td><input class="num" type="number" min="0.1" step="any" data-ip="' + i + '" value="' + p + '"></td><td><input class="num" type="number" min="1" step="1" data-ic="' + i + '" value="' + c + '"></td><td>' + (it.total > 0 ? '<input class="num" type="number" min="0.1" step="any" style="width:64px" data-id2="' + i + '" value="' + Math.round(Math.max(0.1, it.total / p / c) * 10) / 10 + '"> pv' : '') + '</td><td><select data-it="' + i + '">' + opt('new', tr, 'Uusi') + TRADES.map(t => opt(t.id, tr, t.name)).join('') + '</select></td><td class="w">' + esc(it.warns.join('; ')) + '</td></tr>';
     }).join('') + '</table><div class="row2"><button type="button" id="impGo"><b>Tuo valitut</b></button><span id="impMsg" class="ok"></span></div>';
@@ -2482,7 +2482,7 @@ const XLS = (() => {
     h += '<div class="lab2" style="margin-top:8px">Resurssityypit</div><table style="width:100%;border-collapse:collapse;font-size:12px"><tr><th align="left">Nimi</th><th align="left">Yks.</th><th align="left" title="Montako on käytössä. Tyhjä = ei rajaa">Käytössä</th><th></th></tr>' +
       RES.map((r, i) => '<tr><td><input class="txt" style="width:100px" type="text" maxlength="24" value="' + esc(r.name) + '" data-rf="name" data-rid="' + esc(r.id) + '" aria-label="Nimi"></td><td><input class="txt" style="width:44px" type="text" maxlength="6" value="' + esc(r.unit) + '" data-rf="unit" data-rid="' + esc(r.id) + '" aria-label="Yksikkö"></td><td><input class="num" style="width:56px" type="number" min="1" step="1" value="' + (r.avail || '') + '" data-rf="avail" data-rid="' + esc(r.id) + '" aria-label="Käytössä"></td><td>' + (i ? '<button type="button" data-ract="del" data-rid="' + esc(r.id) + '" aria-label="Poista resurssi" title="Poista resurssi (työlajit palaavat oletusresurssiin)">✕</button>' : '') + '</td></tr>').join('') + '</table>' +
       '<div class="row"><input id="rp-new" class="txt" style="width:100px" type="text" maxlength="24" placeholder="Kaivinkone"> <input id="rp-unit" class="txt" style="width:44px" type="text" maxlength="6" value="kpl" aria-label="Yksikkö"> <button type="button" data-ract="add">Lisää resurssi</button></div>';
-    h += '<div class="lab2" style="margin-top:8px">Työlajien resurssit</div><p class="ok" style="margin:2px 0 6px">Pääresurssi määrää keston (määrä ÷ (tuottavuus × lukumäärä)). Lisäresurssi tarvitaan pääresurssia kohden annetun määrän verran.</p>';
+    h += '<div class="lab2" style="margin-top:8px">Työlajien resurssit</div><p class="ok" style="margin:2px 0 6px">Pääresurssi määrää keston (määrä ÷ (työsaavutus × lukumäärä)). Lisäresurssi tarvitaan pääresurssia kohden annetun määrän verran.</p>';
     h += TRADES.filter(t => !t.flat || lines.some(l => l.trade === t.id)).map(t => {
       const main = resIdOf(t), ex = (t.extra || []).filter(e => e.res !== main);
       const free = RES.filter(r => r.id !== main && !ex.some(e => e.res === r.id));
@@ -2812,7 +2812,7 @@ const XLS = (() => {
   }
   // Vedettäessä kokonaiskesto vapautetaan, mutta muiden tehtävien nykyiset kestot jäävät ennalleen (vain alut siirtyvät).
   // ── Kesto, työryhmä ja määrä: yhteiset muutossäännöt ──
-  // Kesto muuttuu → työryhmä muuttuu. Määrä tai tuottavuus muuttuu → työryhmä pysyy ja kesto muuttuu, ellei kestoa ole lukittu (l.lockD): silloin työryhmä muuttuu.
+  // Kesto muuttuu → työryhmä muuttuu. Määrä tai työsaavutus muuttuu → työryhmä pysyy ja kesto muuttuu, ellei kestoa ole lukittu (l.lockD): silloin työryhmä muuttuu.
   // Sovittu työryhmä (l.agreed) on vertailuarvo: ylitys ja lisätunnit lasketaan sitä vastaan.
   const ceil1 = x => Math.ceil(x * 10 - 1e-9) / 10; // pyöristys ylös 0,1 pv: pyöristys ei saa nostaa vaadittua työryhmää
   function scaleDur(l, f) { // venyttää viivan kestot suhteessa (sijaintikohtaiset kestot mukaan lukien)
@@ -2827,7 +2827,7 @@ const XLS = (() => {
     l.lockC = null; l.tctl = true; if (_tc) _tc.delete(l);
     l.total = clamp(r1(T), nLocs(l) * MIN_D + fixedDays(l), N_DAYS); l.dur = Math.max(MIN_D, r1((l.total - fixedDays(l)) / shareW(l))); fit(l);
   }
-  function chgKeep(l, mutate) { // määrän tai tuottavuuden muutos
+  function chgKeep(l, mutate) { // määrän tai työsaavutuksen muutos
     const q0 = totalQty(l), p0 = l.prod; if (_tc) _tc.delete(l); const c0 = crewOf(l);
     if (l.lockD && l.lockC != null) releaseTotal(l);
     mutate(); if (_tc) _tc.delete(l);
@@ -3470,7 +3470,7 @@ const XLS = (() => {
       '<div class="ph"><span class="dot" style="background:' + colorOf(l.trade) + '"></span><h2>' + esc(t.name) + '</h2></div>' +
       '<div class="row"><label for="f-tname" title="Nimi muuttuu kaikilla tämän työlajin viivoilla">Työlajin nimi</label><input id="f-tname" class="txt" style="max-width:170px" type="text" maxlength="24" value="' + esc(t.name) + '" data-field="tr-name" data-id="' + t.id + '"></div>' +
       '<p class="meta">' + esc(LOCS[ts[0].loc].name) + ' → ' + esc(LOCS[ts[ts.length - 1].loc].name) + '<br>' + fmt(l.start) + ' – ' + fmtE(en) + ' (vk ' + wkShow(l.start) + '–' + wkShow(en - 1) + ')</p>' + selTxt + cpTxt(l) +
-      '<p class="ok hlp" style="margin:0 0 6px">Viivan ajoitus ja koko: kokonaiskesto, aika sijainnissa, viive sijaintien välillä, työryhmä ja määrä vaikuttavat toisiinsa. Kun muutat kestoa, työryhmä muuttuu. Kun muutat määrää tai työsaavutusta, työryhmä pysyy ja kesto muuttuu. Kestolukko (takaraja) pitää keston paikallaan, ja silloin työryhmä muuttuu. Tehtävät-osiossa voi muuttaa yksittäisen sijainnin kestoa ja viivettä. Työlajin nimi, yksikkö ja tuottavuus koskevat koko työlajia.</p>' +
+      '<p class="ok hlp" style="margin:0 0 6px">Viivan ajoitus ja koko: kokonaiskesto, aika sijainnissa, viive sijaintien välillä, työryhmä ja määrä vaikuttavat toisiinsa. Kun muutat kestoa, työryhmä muuttuu. Kun muutat määrää tai työsaavutusta, työryhmä pysyy ja kesto muuttuu. Kestolukko (takaraja) pitää keston paikallaan, ja silloin työryhmä muuttuu. Tehtävät-osiossa voi muuttaa yksittäisen sijainnin kestoa ja viivettä. Työlajin nimi, yksikkö ja työsaavutus koskevat koko työlajia.</p>' +
       '<div class="row"><label for="f-total">Kokonaiskesto</label><span class="qrow">' + lockBtn('dlock', l.id, !!l.lockD, 'Poista keston lukitus', 'Lukitse kesto', 'Lukittu: kesto pysyy samana, kun määrä tai työsaavutus muuttuu. Työryhmä lasketaan.', 'Lukitse kesto (takaraja)') + '<input id="f-total" class="num" type="number" min="0.5" max="' + N_DAYS + '" step="0.1" value="' + r1(span(l)) + '" data-field="total" data-id="' + l.id + '"' + (!dUnl.has(l.id) ? ' readonly title="Suojattu: paina Muokkaa, jos haluat muuttaa kokonaiskestoa (jakautuu sijainneille)"' : '') + '> pv · ' + (Math.round(span(l) / 5 * 10) / 10) + ' vk <button type="button" class="mini" data-act="dedit" data-id="' + l.id + '" aria-pressed="' + dUnl.has(l.id) + '">' + (dUnl.has(l.id) ? 'Valmis' : 'Muokkaa') + '</button></span></div>' +
       '<div class="row"><label for="f-tqty">Kokonaismäärä</label><span class="qrow"><button type="button" class="lockbtn" data-act="qlock" data-id="' + l.id + '" aria-pressed="' + (l.lockQ != null) + '" aria-label="' + (l.lockQ != null ? 'Poista kokonaismäärän lukitus' : 'Lukitse kokonaismäärä') + '" title="' + (l.lockQ != null ? 'Lukittu: pysyy samana, kun sijainnit muuttuvat' : 'Lukitse kokonaismäärä') + '">' + (l.lockQ != null ? '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="6" width="9" height="6.5" rx="1.2" fill="currentColor"/><path d="M4.5 6V4.5a2.5 2.5 0 0 1 5 0V6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>' : '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="6" width="9" height="6.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4.5 6V4.5a2.5 2.5 0 0 1 4.8-1" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>') + '</button><input id="f-tqty" class="num" type="number" min="0.01" step="any" value="' + r2(totalQty(l)) + '"' + (!l.flat && !qUnl.has(l.id) ? ' readonly title="Suojattu: paina Muokkaa, jos haluat muuttaa kokonaismäärää (muuttaa myös asuntojen ja kerrosten määrät)"' : '') + ' data-field="tqty" data-id="' + l.id + '"> ' + uIn + (!l.flat ? ' <button type="button" class="mini" data-act="qedit" data-id="' + l.id + '" aria-pressed="' + qUnl.has(l.id) + '">' + (qUnl.has(l.id) ? 'Valmis' : 'Muokkaa') + '</button>' : '') + '</span></div>' +
       '<div class="row"><label for="f-prod">Työsaavutus</label><span><input id="f-prod" class="num" type="number" min="0.1" step="any" value="' + l.prod + '" data-field="prod" data-id="' + l.id + '"> ' + uIn + '/' + esc(resUnit(t)) + '/pv</span></div>' +
@@ -3579,7 +3579,7 @@ const XLS = (() => {
   function renderFc() {
     if (!vis.fc) return;
     const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '') + dd(Math.abs(v)) + ' pv';
-    let h = '<label style="display:flex;gap:8px;align-items:center;margin:0 0 8px"><input type="checkbox" id="fc-prod"' + (fcProd ? ' checked' : '') + '> Käytä toteutunutta tuottavuutta</label>';
+    let h = '<label style="display:flex;gap:8px;align-items:center;margin:0 0 8px"><input type="checkbox" id="fc-prod"' + (fcProd ? ' checked' : '') + '> Käytä toteutunutta työsaavutusta</label>';
     if (statusDay == null) h += '<p class="warnline">Ennuste tarvitsee tilannepäivän. Avaa Tilanne-paneeli ja valitse tilannepäivä.</p>';
     else if (FC) {
       let pe = 0, fe = 0; const late = [];
@@ -4335,7 +4335,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '282'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '283'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä

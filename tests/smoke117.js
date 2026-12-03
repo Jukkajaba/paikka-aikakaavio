@@ -11,7 +11,7 @@ const { chromium } = require('playwright');
   await p.click('#ganttHead [data-gcm]'); await p.waitForTimeout(100);
   ok(await p.locator('.gcm:visible').count() === 1, 'valikko auki');
   await p.uncheck('.gcm [data-gcol=crew]'); await p.waitForTimeout(150); h = await head(); ok(!/Resurssi/.test(h), 'resurssi pois');
-  await p.check('.gcm [data-gcol=prod]'); await p.waitForTimeout(150); h = await head(); ok(/Tuott/.test(h), 'tuottavuus päälle');
+  await p.check('.gcm [data-gcol=prod]'); await p.waitForTimeout(150); h = await head(); ok(/Työs/.test(h), 'työsaavutus päälle');
   ok(await p.evaluate(() => __aik().stateObj().view.cols.join()) === 'dur,start,end,qty,prod', 'cols tallentuu');
   await p.click('.gcm button[data-gcol=_def]'); await p.waitForTimeout(150); h = await head(); ok(/Resurssi/.test(h) && !/Tuott/.test(h), 'oletus');
   await p.keyboard.press('Escape');
