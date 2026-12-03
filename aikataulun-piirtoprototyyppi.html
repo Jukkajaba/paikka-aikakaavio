@@ -1534,7 +1534,7 @@ const XLS = (() => {
         p.push('<line x1="' + f(g.ax) + '" y1="' + f(g.ay) + '" x2="' + f(g.bx) + '" y2="' + f(g.by) + '" stroke="' + dc + '" stroke-width="' + w + '"' + (g.viol ? ' stroke-dasharray="3 2"' : '') + ' pointer-events="none"/>');
         p.push('<path d="M' + f(g.bx) + ' ' + f(g.by) + 'L' + f(hx - ny * 3) + ' ' + f(hy + nx * 3) + 'L' + f(hx + ny * 3) + ' ' + f(hy - nx * 3) + 'Z" fill="' + dc + '" pointer-events="none"/>');
         p.push('<line x1="' + f(g.ax) + '" y1="' + f(g.ay) + '" x2="' + f(g.bx) + '" y2="' + f(g.by) + '" stroke="transparent" stroke-width="6" data-role="dep" data-id="' + d.id + '" style="cursor:pointer"><title>' + esc(descRef(d.a)) + ' → ' + esc(descRef(d.b)) + (d.lag ? ' (viive ' + d.lag + ' pv)' : '') + (d.rigid ? ' (kiinteä)' : '') + (!d.rigid && g.slack > 1e-9 ? ' (hukka-aikaa ' + dd(g.slack) + ' pv)' : '') + (g.viol ? ' (rikkoutuu)' : '') + '</title></line>');
-        if (d.lag) p.push('<text class="tl" x="' + f((g.ax + g.bx) / 2 + 5) + '" y="' + f((g.ay + g.by) / 2) + '" style="fill:' + dc + '" pointer-events="none">' + (d.lag > 0 ? '+' : '−') + Math.abs(d.lag) + ' pv</text>');
+        if (d.lag && (sel || ul >= 80)) p.push('<text class="tl" x="' + f((g.ax + g.bx) / 2 + 5) + '" y="' + f((g.ay + g.by) / 2) + '" style="fill:' + dc + '" pointer-events="none">' + (d.lag > 0 ? '+' : '−') + Math.abs(d.lag) + ' pv</text>');
       });
       if (drag && drag.type === 'dep') {
         const la = byId(drag.from.l), ia = la ? tasks(la).findIndex(t => t.locId === drag.from.loc) : -1;
@@ -2181,7 +2181,7 @@ const XLS = (() => {
         if (sel) p.push('<path d="' + pth + '" fill="none" stroke="' + dc + '" stroke-width="9" stroke-linejoin="round" opacity=".22" pointer-events="none"/>');
         p.push('<path d="' + pth + '" fill="none" stroke="' + dc + '" stroke-width="' + (sel ? 3.4 : 1) + '"/>');
         p.push('<path d="M' + x2.toFixed(1) + ' ' + yb + 'l-5 -3v6Z" fill="' + dc + '"/>');
-        if (d.lag) p.push('<text class="gc" x="' + (x1 + 8).toFixed(1) + '" y="' + (yb - 4) + '" style="fill:' + dc + '" pointer-events="none">' + (d.lag > 0 ? '+' : '−') + Math.abs(d.lag) + ' pv</text>');
+        if (d.lag && (sel || Math.abs(x2 - x1) >= 60)) p.push('<text class="gc" x="' + (x1 + 8).toFixed(1) + '" y="' + (yb - 4) + '" style="fill:' + dc + '" pointer-events="none">' + (d.lag > 0 ? '+' : '−') + Math.abs(d.lag) + ' pv</text>');
         gdh.push('<path d="' + pth + '" fill="none" stroke="transparent" stroke-width="6" data-gr="gdeppick" data-id="' + d.id + '" style="cursor:pointer"><title>' + esc(descRef(d.a)) + ' → ' + esc(descRef(d.b)) + (d.lag ? ' (viive ' + d.lag + ' pv)' : '') + (d.rigid ? ' (kiinteä)' : '') + (!d.rigid && slk > 1e-9 ? ' (hukka-aikaa ' + dd(slk) + ' pv)' : '') + '</title></path>');
         [['a', x1, ya], ['b', x2, yb]].forEach(q => gdh.push('<circle cx="' + q[1].toFixed(1) + '" cy="' + q[2] + '" r="3.4" fill="' + dc + '" stroke="transparent" stroke-width="5" data-gr="gdepend" data-id="' + d.id + '" data-end="' + q[0] + '" style="cursor:grab"/>'));
       });
@@ -3101,7 +3101,7 @@ const XLS = (() => {
       if (sel) p.push('<path d="' + pth + '" fill="none" stroke="' + dc + '" stroke-width="9" stroke-linejoin="round" opacity=".22" pointer-events="none"/>');
       p.push('<path d="' + pth + '" fill="none" stroke="' + dc + '" stroke-width="' + (sel ? 3.6 : 1.4) + '" pointer-events="none"/>');
       p.push('<path d="M' + x2.toFixed(1) + ' ' + yb.toFixed(1) + 'l-5 -3v6Z" fill="' + dc + '" pointer-events="none"/>');
-      if (d.lag) p.push('<text class="tl" x="' + (x1 + 8).toFixed(1) + '" y="' + (ya - 4).toFixed(1) + '" style="fill:' + dc + '" pointer-events="none">' + (d.lag > 0 ? '+' : '−') + Math.abs(d.lag) + '</text>');
+      if (d.lag && (sel || Math.abs(x2 - x1) >= 40)) p.push('<text class="tl" x="' + (x1 + 8).toFixed(1) + '" y="' + (ya - 4).toFixed(1) + '" style="fill:' + dc + '" pointer-events="none">' + (d.lag > 0 ? '+' : '−') + Math.abs(d.lag) + '</text>');
       p.push('<path d="' + pth + '" fill="none" stroke="transparent" stroke-width="9" data-td="' + d.id + '" style="cursor:pointer"><title>Riippuvuus: ' + esc(descRef(d.a)) + ' → ' + esc(descRef(d.b)) + (d.lag ? ' (viive ' + d.lag + ' pv)' : '') + '</title></path>');
     });
     if (drag && drag.type === 'tdep') { const l0 = byId(drag.from.l), ta0 = l0 && tasks(l0).find(t => t.locId === drag.from.loc), r0 = taktR.getBoundingClientRect();
@@ -4339,7 +4339,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '276'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '277'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
