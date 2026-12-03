@@ -283,6 +283,7 @@
     "qty",
     "crew"
    ],
+   "cw": {},
    "tx": false
   },
   "imp": null,

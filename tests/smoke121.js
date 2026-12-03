@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
   const g0 = await grpInfo();
   const i = await p.evaluate(() => { const A = __aik(), rs = (typeof A.gRows === 'function' ? A.gRows() : A.gRows); return rs.findIndex(r => r.gk && r.grp === 'KT1'); });
   ok(i >= 0, 'ryhmärivi löytyi');
-  const clickCell = async ci => { const pos = await p.evaluate(([i, ci]) => { const r = document.querySelector('#gantt rect[data-gi="' + i + '"]').getBoundingClientRect(); const hs = [...document.querySelectorAll('#ganttHead [data-gcm] text:not(:last-child)')]; return { y: r.top + r.height / 2, x: hs[ci].getBoundingClientRect().right - 12 }; }, [i, ci]); await p.mouse.click(pos.x, pos.y); await p.waitForTimeout(150); };
+  const clickCell = async ci => { const pos = await p.evaluate(([i, ci]) => { const r = document.querySelector('#gantt rect[data-gi="' + i + '"]').getBoundingClientRect(); const hs = [...document.querySelectorAll('#ganttHead [data-gcm] text')]; return { y: r.top + r.height / 2, x: hs[ci].getBoundingClientRect().right - 12 }; }, [i, ci]); await p.mouse.click(pos.x, pos.y); await p.waitForTimeout(150); };
   await clickCell(0); ok(await p.locator('input.gced').count() === 1, 'editori aukeaa ryhmärivillä');
   const target = Math.round((g0.e - g0.s) * 1.5);
   await p.fill('input.gced', String(target)); await p.keyboard.press('Enter'); await p.waitForTimeout(250);

@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
   await p.goto('file://' + process.cwd() + '/aikataulun-piirtoprototyyppi.html'); await p.waitForTimeout(500);
   let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); } };
   await p.click('#vGantt'); await p.waitForTimeout(400);
-  const colIdx = async key => p.evaluate(key => { const hs = [...document.querySelectorAll('#ganttHead [data-gcm] text:not(:last-child)')]; return hs.map(h => h.textContent.replace(/[▾\s]+$/, '')); }, key);
+  const colIdx = async key => p.evaluate(key => { const hs = [...document.querySelectorAll('#ganttHead [data-gcm] text')]; return hs.map(h => h.textContent.replace(/[▾\s]+$/, '')); }, key);
   // sarakkeiden lisäys valikosta
   await p.click('#ganttHead [data-gcm]'); await p.waitForTimeout(150);
   for (const k of ['agreed', 'extra']) { const c = p.locator('input[data-gcol="' + k + '"]'); if (!(await c.isChecked())) await c.check(); }
@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
   const rowOf = line => p.evaluate(line => __aik().gRows.findIndex(r => r.g && r.line === line && !r.gk), line);
   const st = line => p.evaluate(line => { const A = __aik(), l = A.lines.find(x => x.id === line); return { dur: lineEnd(l) - l.start, crew: A.tasks(l).reduce((m, t) => Math.max(m, t.crew), 1), qty: A.totalQty(l), lockD: !!l.lockD, agreed: l.agreed }; }, line);
   const edit = async (line, col, val) => {
-    const i = await rowOf(line); const pos = await p.evaluate(([i, ci]) => { const r = document.querySelector('#gantt rect[data-gi="' + i + '"]').getBoundingClientRect(); const hs = [...document.querySelectorAll('#ganttHead [data-gcm] text:not(:last-child)')]; return { y: r.top + r.height / 2, x: hs[ci].getBoundingClientRect().right - 12 }; }, [i, ci(col)]);
+    const i = await rowOf(line); const pos = await p.evaluate(([i, ci]) => { const r = document.querySelector('#gantt rect[data-gi="' + i + '"]').getBoundingClientRect(); const hs = [...document.querySelectorAll('#ganttHead [data-gcm] text')]; return { y: r.top + r.height / 2, x: hs[ci].getBoundingClientRect().right - 12 }; }, [i, ci(col)]);
     await p.mouse.click(pos.x, pos.y); await p.waitForTimeout(150); if (!(await p.locator('input.gced').count())) return false; await p.fill('input.gced', val); await p.keyboard.press('Enter'); await p.waitForTimeout(300); return true;
   };
   // 1. määrä x2 → työryhmä pysyy, kesto kasvaa

@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
   await p.locator('#ganttScroll').click({ position: { x: 120, y: 39 }, force: true }); await p.keyboard.press('Shift+Enter'); await p.waitForTimeout(300);
   const st = () => p.evaluate(() => { const A = __aik(), l = A.lines.find(x => x.flat && x.qty === 0); return l ? { crew: A.tasks(l)[0].crew, d: A.tasks(l)[0].d, id: l.id } : null; });
   const s0 = await st(); ok(s0 && s0.crew === 1 && s0.d === 5, 'alku ' + JSON.stringify(s0));
-  const pos = await p.evaluate(id => { const A = __aik(), i = A.gRows.findIndex(r => r.flat && r.line === id), r = document.querySelector('#gantt rect[data-gi="' + i + '"]').getBoundingClientRect(); const hs = [...document.querySelectorAll('#ganttHead [data-gcm] text:not(:last-child)')]; const h = hs.find(t => /Resurssi/.test(t.textContent)); return { y: r.top + r.height / 2, x: h.getBoundingClientRect().right - 12 }; }, s0.id);
+  const pos = await p.evaluate(id => { const A = __aik(), i = A.gRows.findIndex(r => r.flat && r.line === id), r = document.querySelector('#gantt rect[data-gi="' + i + '"]').getBoundingClientRect(); const hs = [...document.querySelectorAll('#ganttHead [data-gcm] text')]; const h = hs.find(t => /Resurssi/.test(t.textContent)); return { y: r.top + r.height / 2, x: h.getBoundingClientRect().right - 12 }; }, s0.id);
   await p.mouse.click(pos.x, pos.y); await p.waitForTimeout(150);
   ok(await p.locator('input.gced').count() > 0, 'resurssisolu avautuu muokattavaksi');
   await p.fill('input.gced', '3'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);

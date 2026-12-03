@@ -36,7 +36,7 @@ const { chromium } = require('playwright');
   const cellEdit = async (ci, val) => {
     const i = await rowIdx(); const gi = p.locator('#gantt text.gc').nth(0);
     const pos = await p.evaluate(([i, ci]) => { const r = document.querySelector('#gantt rect[data-gi="' + i + '"]').getBoundingClientRect(); const G = __aik; return { top: r.top + r.height / 2, left: r.left }; }, [i, ci]);
-    const colX = await p.evaluate(ci => { const hs = [...document.querySelectorAll('#ganttHead [data-gcm] text:not(:last-child)')]; const t = hs[ci].getBoundingClientRect(); return t.right; }, ci);
+    const colX = await p.evaluate(ci => { const hs = [...document.querySelectorAll('#ganttHead [data-gcm] text')]; const t = hs[ci].getBoundingClientRect(); return t.right; }, ci);
     await p.mouse.click(colX - 12, pos.top); await p.waitForTimeout(120);
     ok(await p.locator('input.gced').count() === 1, 'editori ' + ci);
     await p.fill('input.gced', val); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
