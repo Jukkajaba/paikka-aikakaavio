@@ -2298,12 +2298,34 @@ const XLS = (() => {
     lines.forEach(l => { if (l.grp && out.indexOf(l) < 0 && gids.some(g => g === l.grp || gIsAnc(g, l.grp))) out.push(l); });
     return out.filter(l => !l.flat);
   }
-  function msTaMenu() { // Tahtialue-valinta usealle tehtävälle kerralla
-    const md = maxDepth(); if (md < 1 || !msLines().length) return '';
-    const nm = d => { const a = []; LT.forEach(n => { let q = n, dd = 0; while (q.par) { q = LT.find(x => x.id === q.par); dd++; } if (dd === d && a.length < 2) a.push(n.name); }); return a.join(', ') + '…'; };
-    let o = '<button type="button" role="menuitem" data-cx="mta" data-id="" data-v="">Hienoin taso (oletus)</button>';
-    for (let d = 0; d < md; d++) o += '<button type="button" role="menuitem" data-cx="mta" data-id="" data-v="' + d + '">Taso ' + (d + 1) + ' · ' + esc(nm(d)) + '</button>';
-    return '<div class="ctx-sub"><button type="button" role="menuitem" aria-haspopup="true" data-cx="addtoggle" data-id="">Tahtialue <span style="float:right">▸</span></button><div class="ctx-subm">' + o + '</div></div>';
+  function msAllLines() { const gids = msel.filter(k => k[0] === 'g').map(k => k.slice(1)).filter(id => gById(id)), out = [];
+    msel.filter(k => k[0] === 'l').forEach(k => { const l = byId(+k.slice(1)); if (l && out.indexOf(l) < 0) out.push(l); });
+    lines.forEach(l => { if (l.grp && out.indexOf(l) < 0 && gids.some(g => g === l.grp || gIsAnc(g, l.grp))) out.push(l); }); return out; }
+  function msTree() { const hasKid = new Set(), kids = new Map(); LT.forEach(n => { if (n.par) hasKid.add(n.par); const k = n.par || ''; if (!kids.has(k)) kids.set(k, []); kids.get(k).push(n); });
+    const leavesOf = n => hasKid.has(n.id) ? (kids.get(n.id) || []).reduce((q, c) => q.concat(leavesOf(c)), []) : [n.id];
+    const depth = n => { let d = 0, q = n.par ? LT.find(x => x.id === n.par) : null; while (q) { d++; q = q.par ? LT.find(x => x.id === q.par) : null; } return d; };
+    return { hasKid: hasKid, leavesOf: leavesOf, depth: depth }; }
+  function msLocState(lv, ls) { let all = 0, any = 0; ls.forEach(l => { const act = l.flat ? new Set() : new Set(locActive(l)), n = lv.filter(x => act.has(x)).length; if (n === lv.length) all++; if (n > 0) any++; }); return all === ls.length ? 2 : (any ? 1 : 0); }
+  function msLocMenu() { // Sijainnit-alavalikko monivalinnalle: Tahtialue ja Sijainnit
+    const ls = msAllLines(); if (!ls.length || !LOCS.length) return '';
+    const md = maxDepth(), nm = d => { const a = []; LT.forEach(n => { let q = n, dd = 0; while (q.par) { q = LT.find(x => x.id === q.par); dd++; } if (dd === d && a.length < 2) a.push(n.name); }); return a.join(', ') + '…'; };
+    let ta = '';
+    if (md >= 1 && msLines().length) { let o = '<button type="button" role="menuitem" data-cx="mta" data-id="" data-v="">Hienoin taso (oletus)</button>'; for (let d = 0; d < md; d++) o += '<button type="button" role="menuitem" data-cx="mta" data-id="" data-v="' + d + '">Taso ' + (d + 1) + ' · ' + esc(nm(d)) + '</button>';
+      ta = '<div class="ctx-sub"><button type="button" role="menuitem" aria-haspopup="true" data-cx="addtoggle" data-id="">Tahtialue <span style="float:right">▸</span></button><div class="ctx-subm">' + o + '</div></div>'; }
+    const T = msTree();
+    const tr = '<button type="button" role="menuitem" data-cx="mlall" data-id="">Kaikki sijainnit</button>' + LT.map(n => { const lv = T.leavesOf(n), isLeaf = !T.hasKid.has(n.id);
+      return '<label class="mlr" style="display:block;padding:2px 8px 2px ' + (8 + T.depth(n) * 14) + 'px;cursor:pointer"><input type="checkbox" data-mloc="' + esc(lv.join(',')) + '"> ' + (isLeaf ? '' : '<b>') + esc(n.name) + (isLeaf ? '' : '</b>') + '</label>'; }).join('');
+    return ta + '<div class="ctx-sub"><button type="button" role="menuitem" aria-haspopup="true" data-cx="addtoggle" data-id="">Sijainnit <span style="float:right">▸</span></button><div class="ctx-subm" style="max-height:340px;overflow:auto">' + tr + '</div></div>';
+  }
+  function msTaMenu() { const m = msLocMenu(); return m ? '<div class="ctx-sub"><button type="button" role="menuitem" aria-haspopup="true" data-cx="addtoggle" data-id="">Sijainnit <span style="float:right">▸</span></button><div class="ctx-subm">' + m + '</div></div>' : ''; }
+  function msLocRefresh() { const ls = msAllLines(); ctx.querySelectorAll('input[data-mloc]').forEach(i => { const st = msLocState(String(i.dataset.mloc).split(','), ls); i.checked = st === 2; i.indeterminate = st === 1; }); }
+  function gMultiLoc(lv, mode) { // mode: 'tog' | 'all'
+    const ls = msAllLines(); if (!ls.length) return; pushUndo(snapshot());
+    const on = mode === 'tog' && msLocState(lv, ls) !== 2;
+    ls.forEach(l => { const cur = new Set(l.flat ? [] : locActive(l));
+      if (mode === 'all') LOCS.forEach(x => cur.add(x.id)); else if (on) lv.forEach(x => cur.add(x)); else lv.forEach(x => cur.delete(x));
+      if (cur.size) { setLocSel(l, cur); fit(l); } });
+    render(); msLocRefresh();
   }
   function gMultiTa(v) {
     const ls = msLines(); if (!ls.length) return; pushUndo(snapshot());
@@ -3420,7 +3442,7 @@ const XLS = (() => {
     const l = lid == null ? null : byId(lid), t = l && trade(l.trade); if (lid != null && (!l || !t)) return;
     if (opts && opts.multi && msActive()) {
       ctx.innerHTML = msel[0][0] === 'o' ? '<div class="ctx-h">' + msel.length + ' sijaintia valittuna</div><button type="button" role="menuitem" data-cx="md" data-id="">Poista valitut sijainnit (Delete)</button>' : '<div class="ctx-h">' + msel.length + ' riviä valittuna</div><button type="button" role="menuitem" data-cx="mi" data-id="">Sisennä (Tab)</button><button type="button" role="menuitem" data-cx="mo" data-id="">Nosta ulos (Shift+Tab)</button><button type="button" role="menuitem" data-cx="mg" data-id="">Luo niistä ylätehtävä</button>' + msTaMenu() + '<button type="button" role="menuitem" data-cx="md" data-id="">Poista valitut (Delete)</button>';
-      ctx.hidden = false; const w0 = ctx.offsetWidth, h0 = ctx.offsetHeight; ctx.classList.remove('flip'); ctx.style.left = Math.max(4, Math.min(x, window.innerWidth - w0 - 8)) + 'px'; ctx.style.top = Math.max(4, Math.min(y, window.innerHeight - h0 - 8)) + 'px';
+      ctx.hidden = false; msLocRefresh(); const w0 = ctx.offsetWidth, h0 = ctx.offsetHeight; ctx.classList.remove('flip'); ctx.style.left = Math.max(4, Math.min(x, window.innerWidth - w0 - 8)) + 'px'; ctx.style.top = Math.max(4, Math.min(y, window.innerHeight - h0 - 8)) + 'px';
       const b0 = ctx.querySelector('button:not(:disabled)'); if (b0) b0.focus(); return;
     }
     let u = null; if (l) { selId = l.id; selGrp = null; selDep = null; render(); u = mdlUrl(l); }
@@ -3434,8 +3456,9 @@ const XLS = (() => {
     ctx.classList.toggle('flip', x + w + 230 > window.innerWidth); ctx.style.left = Math.max(4, Math.min(x, window.innerWidth - w - 8)) + 'px'; ctx.style.top = Math.max(4, Math.min(y, window.innerHeight - h - 8)) + 'px';
     const b = ctx.querySelector('button:not(:disabled)'); if (b) b.focus();
   }
+  ctx.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.mloc != null) gMultiLoc(String(t.dataset.mloc).split(','), 'tog'); });
   ctx.addEventListener('click', e => {
-    const b = e.target.closest('[data-cx]'); if (!b || b.disabled) return; const id = b.dataset.id, a = b.dataset.cx; if (a === 'addtoggle') { b.parentNode.classList.toggle('open'); return; } closeCtx();
+    const b = e.target.closest('[data-cx]'); if (!b || b.disabled) return; const id = b.dataset.id, a = b.dataset.cx; if (a === 'addtoggle') { b.parentNode.classList.toggle('open'); return; } if (a === 'mlall') { gMultiLoc(null, 'all'); return; } closeCtx();
     if (a === 'mi' || a === 'mo') gMultiIndent(a === 'mo');
     else if (a === 'md') gMultiDelete();
     else if (a === 'mg') gMultiGroup();
@@ -4416,7 +4439,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '304'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '305'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
