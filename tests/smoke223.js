@@ -39,8 +39,17 @@ const { chromium } = require('playwright');
   ok(nLoc1 !== nLoc0 && nLoc1.split(',').every((x, i) => +x < +nLoc0.split(',')[i]), 'Kerros 3 pois molemmilta: ' + nLoc0 + ' -> ' + nLoc1);
   const st = await p.evaluate(() => { const i = [...document.querySelectorAll('#ctxMenu input[data-mloc]')]; const k3 = i.find(x => x.parentNode.textContent.trim() === 'Kerros 3'); const k1 = i.find(x => x.parentNode.textContent.trim() === 'Kerros 1'); return [k3.checked, k1.checked].join(); });
   ok(st === 'false,true', 'valintatilat päivittyvät: ' + st);
+  // viimeisen sijainnin poisto: varoitus, peruutus ei muuta, jatka tekee sijainnittomaksi
+  await p.evaluate(() => { const i = [...document.querySelectorAll('#ctxMenu input[data-mloc]')]; ['Kerros 1', 'Kerros 2'].forEach(n => { const k = i.find(x => x.parentNode.textContent.trim() === n); if (k && k.checked) k.click(); }); }); await p.waitForTimeout(300);
+  ok(await p.locator('#askOk').count() === 1, 'varoitusikkuna näkyy');
+  await p.click('#askOk [data-ask="no"]'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => __aik().lines.slice(0, 2).every(l => !l.flat)), 'peruutus: tehtävät pysyvät sijainnillisina');
+  await p.evaluate(() => { const i = [...document.querySelectorAll('#ctxMenu input[data-mloc]')]; ['Kerros 1', 'Kerros 2'].forEach(n => { const k = i.find(x => x.parentNode.textContent.trim() === n); if (k && k.checked) k.click(); }); }); await p.waitForTimeout(300);
+  await p.click('#askOk [data-ask="ok"]'); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => __aik().lines.slice(0, 2).every(l => l.flat)), 'jatka: tehtävät sijainnittomia');
   await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
-  await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => __aik().lines.slice(0, 2).every(l => !l.flat)), 'kumoa palauttaa sijainnit');
+  for (let q = 0; q < 3; q++) { await p.keyboard.press('Control+z'); await p.waitForTimeout(300); }
   ok((await p.evaluate(() => __aik().lines.filter(l => !l.flat && l.ta === 0).length)) < set, 'kumoa palauttaa');
   ok(errs.length === 0, 'ei virheitä ' + errs.join('|'));
   await b.close(); if (fail) process.exit(1); console.log('OK');

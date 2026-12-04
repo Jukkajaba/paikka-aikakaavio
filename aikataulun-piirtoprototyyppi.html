@@ -2319,13 +2319,32 @@ const XLS = (() => {
   }
   function msTaMenu() { const m = msLocMenu(); return m ? '<div class="ctx-sub"><button type="button" role="menuitem" aria-haspopup="true" data-cx="addtoggle" data-id="">Sijainnit <span style="float:right">▸</span></button><div class="ctx-subm">' + m + '</div></div>' : ''; }
   function msLocRefresh() { const ls = msAllLines(); ctx.querySelectorAll('input[data-mloc]').forEach(i => { const st = msLocState(String(i.dataset.mloc).split(','), ls); i.checked = st === 2; i.indeterminate = st === 1; }); }
+  function setFlatLoc(l) { // tehtävä sijainnittomaksi (sama kuin "Ei sijaintia" -valinta)
+    if (l.flat) return; l.flat = true; l.from = null; l.to = null; l.ov = {}; l.total = null; l.gap = 0; delete l.skip;
+    deps.forEach(d => { if (d.a.l === l.id) d.a = { l: l.id, loc: null }; if (d.b.l === l.id) d.b = { l: l.id, loc: null }; });
+    const tt = trade(l.trade); if (tt) tt.flat = true; fit(l);
+  }
+  function askOk(msg, okFn, cancelFn) { // sovelluksen oma vahvistusikkuna (selaimen confirm ei sovi)
+    const old = document.getElementById('askOk'); if (old) old.remove();
+    const d = document.createElement('div'); d.id = 'askOk'; d.setAttribute('role', 'alertdialog'); d.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center';
+    d.innerHTML = '<div style="background:var(--panel);color:var(--fg,inherit);border:1px solid var(--grid2);border-radius:10px;padding:16px 18px;max-width:420px;box-shadow:0 8px 32px rgba(0,0,0,.4)"><p style="margin:0 0 14px;line-height:1.45">' + esc(msg) + '</p><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" data-ask="no">Peruuta</button><button type="button" data-ask="ok" style="font-weight:600">Jatka</button></div></div>';
+    document.body.appendChild(d);
+    const done = ok => { d.remove(); document.removeEventListener('keydown', kd, true); if (ok) okFn(); else if (cancelFn) cancelFn(); };
+    const kd = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } };
+    document.addEventListener('keydown', kd, true);
+    d.addEventListener('click', e => { const b = e.target.closest('[data-ask]'); if (b) done(b.dataset.ask === 'ok'); else if (e.target === d) done(false); });
+    const okb = d.querySelector('[data-ask="ok"]'); if (okb) okb.focus();
+  }
   function gMultiLoc(lv, mode) { // mode: 'tog' | 'all'
-    const ls = msAllLines(); if (!ls.length) return; pushUndo(snapshot());
+    const ls = msAllLines(); if (!ls.length) return;
     const on = mode === 'tog' && msLocState(lv, ls) !== 2;
-    ls.forEach(l => { const cur = new Set(l.flat ? [] : locActive(l));
+    const plan = ls.map(l => { const cur = new Set(l.flat ? [] : locActive(l));
       if (mode === 'all') LOCS.forEach(x => cur.add(x.id)); else if (on) lv.forEach(x => cur.add(x)); else lv.forEach(x => cur.delete(x));
-      if (cur.size) { setLocSel(l, cur); fit(l); } });
-    render(); msLocRefresh();
+      return { l: l, cur: cur }; });
+    const empt = plan.filter(q => !q.cur.size && !q.l.flat);
+    const apply = () => { pushUndo(snapshot()); plan.forEach(q => { if (q.cur.size) { setLocSel(q.l, q.cur); fit(q.l); } else setFlatLoc(q.l); }); render(); msLocRefresh(); };
+    if (!empt.length) { apply(); return; }
+    askOk((empt.length === 1 ? 'Tehtävä muuttuu sijainnittomaksi' : empt.length + ' tehtävää muuttuu sijainnittomiksi') + ': sijaintikohtaiset määrät poistuvat ja sijaintiin sidotut riippuvuudet siirtyvät koko tehtävälle. Ctrl+Z kumoaa. Jatketaanko?', apply, () => msLocRefresh());
   }
   function gMultiTa(v) {
     const ls = msLines(); if (!ls.length) return; pushUndo(snapshot());
@@ -4207,7 +4226,7 @@ const XLS = (() => {
     }
     else if (f === 'grpname') { const g = groups.find(x => x.id === id); if (g && txt) g.name = txt.slice(0, 40); }
     else if (f === 'locsel' || f === 'locselg') {
-      const l = byId(id); if (l) { const cur = new Set(locActive(l)), tgt = f === 'locsel' ? [e.target.dataset.loc] : String(e.target.dataset.ids || '').split(',').filter(Boolean); if (e.target.checked) tgt.forEach(x => cur.add(x)); else tgt.forEach(x => cur.delete(x)); if (cur.size) setLocSel(l, cur); }
+      const l = byId(id); if (l) { const cur = new Set(locActive(l)), tgt = f === 'locsel' ? [e.target.dataset.loc] : String(e.target.dataset.ids || '').split(',').filter(Boolean); if (e.target.checked) tgt.forEach(x => cur.add(x)); else tgt.forEach(x => cur.delete(x)); if (cur.size) setLocSel(l, cur); else if (!l.flat) { const n0 = undoStack.length - 1; askOk('Tehtävä muuttuu sijainnittomaksi: sijaintikohtaiset määrät poistuvat ja sijaintiin sidotut riippuvuudet siirtyvät koko tehtävälle. Ctrl+Z kumoaa. Jatketaanko?', () => { setFlatLoc(l); render(); }, () => { if (undoStack.length > n0) undoStack.length = n0; render(); }); } }
     }
     else if (f === 'locflat') {
       const l = byId(id); if (l) { if (e.target.checked && !l.flat) { l.flat = true; l.from = null; l.to = null; l.ov = {}; l.total = null; l.gap = 0; delete l.skip; deps.forEach(d => { if (d.a.l === l.id) d.a = { l: l.id, loc: null }; if (d.b.l === l.id) d.b = { l: l.id, loc: null }; }); const tt = trade(l.trade); if (tt) tt.flat = true; } else if (!e.target.checked && l.flat) setLocSel(l, new Set([LOCS[0].id])); }
@@ -4439,7 +4458,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '305'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '306'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
