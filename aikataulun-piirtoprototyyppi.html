@@ -2292,6 +2292,24 @@ const XLS = (() => {
     renumCont(G.id); renumCont(cont); selGrp = G.id; selId = null; selLoc = null; msel = []; render();
     const gi = gRows.findIndex(r => r.gk && r.grp === G.id); if (gi >= 0) gEditName(gi, 60);
   }
+  function msLines() { // monivalinnan tehtävät, myös valittujen ylätehtävien alla olevat
+    const gids = msel.filter(k => k[0] === 'g').map(k => k.slice(1)).filter(id => gById(id)), out = [];
+    msel.filter(k => k[0] === 'l').forEach(k => { const l = byId(+k.slice(1)); if (l && out.indexOf(l) < 0) out.push(l); });
+    lines.forEach(l => { if (l.grp && out.indexOf(l) < 0 && gids.some(g => g === l.grp || gIsAnc(g, l.grp))) out.push(l); });
+    return out.filter(l => !l.flat);
+  }
+  function msTaMenu() { // Tahtialue-valinta usealle tehtävälle kerralla
+    const md = maxDepth(); if (md < 1 || !msLines().length) return '';
+    const nm = d => { const a = []; LT.forEach(n => { let q = n, dd = 0; while (q.par) { q = LT.find(x => x.id === q.par); dd++; } if (dd === d && a.length < 2) a.push(n.name); }); return a.join(', ') + '…'; };
+    let o = '<button type="button" role="menuitem" data-cx="mta" data-id="" data-v="">Hienoin taso (oletus)</button>';
+    for (let d = 0; d < md; d++) o += '<button type="button" role="menuitem" data-cx="mta" data-id="" data-v="' + d + '">Taso ' + (d + 1) + ' · ' + esc(nm(d)) + '</button>';
+    return '<div class="ctx-sub"><button type="button" role="menuitem" aria-haspopup="true" data-cx="addtoggle" data-id="">Tahtialue <span style="float:right">▸</span></button><div class="ctx-subm">' + o + '</div></div>';
+  }
+  function gMultiTa(v) {
+    const ls = msLines(); if (!ls.length) return; pushUndo(snapshot());
+    ls.forEach(l => { if (v === '') delete l.ta; else l.ta = +v; fit(l); });
+    render(); toast('Tahtialue asetettu ' + ls.length + ' tehtävälle.');
+  }
   function gMultiDelete() {
     const keys = msel.slice(); if (!keys.length) return;
     if (keys[0][0] === 'o') { const l = byId(parseInt(keys[0].slice(1), 10)); if (!l) return; const n0 = undoStack.length; keys.forEach(k => { const lc = gRows.find(q => gRowKey(q) === k); const cl = byId(l.id); if (cl && !cl.flat && lc) gRemoveLoc(cl, lc.locId); }); if (undoStack.length > n0 + 1) undoStack.splice(n0 + 1); msel = []; render(); return; } /* sijaintien poisto: yksi kumoaminen */
@@ -3401,7 +3419,7 @@ const XLS = (() => {
   function openCtx(x, y, lid, opts) {
     const l = lid == null ? null : byId(lid), t = l && trade(l.trade); if (lid != null && (!l || !t)) return;
     if (opts && opts.multi && msActive()) {
-      ctx.innerHTML = msel[0][0] === 'o' ? '<div class="ctx-h">' + msel.length + ' sijaintia valittuna</div><button type="button" role="menuitem" data-cx="md" data-id="">Poista valitut sijainnit (Delete)</button>' : '<div class="ctx-h">' + msel.length + ' riviä valittuna</div><button type="button" role="menuitem" data-cx="mi" data-id="">Sisennä (Tab)</button><button type="button" role="menuitem" data-cx="mo" data-id="">Nosta ulos (Shift+Tab)</button><button type="button" role="menuitem" data-cx="mg" data-id="">Luo niistä ylätehtävä</button><button type="button" role="menuitem" data-cx="md" data-id="">Poista valitut (Delete)</button>';
+      ctx.innerHTML = msel[0][0] === 'o' ? '<div class="ctx-h">' + msel.length + ' sijaintia valittuna</div><button type="button" role="menuitem" data-cx="md" data-id="">Poista valitut sijainnit (Delete)</button>' : '<div class="ctx-h">' + msel.length + ' riviä valittuna</div><button type="button" role="menuitem" data-cx="mi" data-id="">Sisennä (Tab)</button><button type="button" role="menuitem" data-cx="mo" data-id="">Nosta ulos (Shift+Tab)</button><button type="button" role="menuitem" data-cx="mg" data-id="">Luo niistä ylätehtävä</button>' + msTaMenu() + '<button type="button" role="menuitem" data-cx="md" data-id="">Poista valitut (Delete)</button>';
       ctx.hidden = false; const w0 = ctx.offsetWidth, h0 = ctx.offsetHeight; ctx.classList.remove('flip'); ctx.style.left = Math.max(4, Math.min(x, window.innerWidth - w0 - 8)) + 'px'; ctx.style.top = Math.max(4, Math.min(y, window.innerHeight - h0 - 8)) + 'px';
       const b0 = ctx.querySelector('button:not(:disabled)'); if (b0) b0.focus(); return;
     }
@@ -3421,6 +3439,7 @@ const XLS = (() => {
     if (a === 'mi' || a === 'mo') gMultiIndent(a === 'mo');
     else if (a === 'md') gMultiDelete();
     else if (a === 'mg') gMultiGroup();
+    else if (a === 'mta') gMultiTa(b.dataset.v);
     else if (a === 'grpdel') act('grpdel', id, {});
     else if (a === 'grpnew') document.getElementById('gAddGrp').click();
     else if (a === 'taskadd') document.getElementById('gAddTask').click();
@@ -4397,7 +4416,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '303'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '304'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
