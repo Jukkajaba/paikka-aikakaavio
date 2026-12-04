@@ -1,0 +1,31 @@
+// yksittäisen tehtävän oikean klikkauksen valikossa on Sijainnit (Tahtialue + sijaintipuu)
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1500, height: 900 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.addInitScript(() => { window.__drawOn0 = true; });
+  await p.goto('file://' + process.cwd() + '/aikataulun-piirtoprototyyppi.html'); await p.waitForSelector('#chart path'); await p.waitForTimeout(500);
+  let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); } else console.log('ok  ', m); };
+  await p.click('#projBtn'); await p.click('[data-pj=new]'); await p.click('[data-pj=newblank]'); await p.waitForTimeout(500);
+  await p.click('[data-ptog=locs]'); await p.waitForTimeout(200); await p.click('#locCard summary');
+  for (const [k, v] of [['tl', 1], ['rp', 1], ['kr', 3], ['as', 2]]) await p.fill('[data-ld=' + k + ']', String(v));
+  await p.click('[data-act="locgen"][data-mode="replace"]'); await p.waitForTimeout(300); await p.click('[data-close=locs]').catch(() => { });
+  await p.click('#impBtn'); await p.fill('#impTxt', 'Littera\tSuorite\tMäärä\tYksikkö\n1.1\tElementit\t800\tm2\n1.2\tLaatat\t600\tm2\n1.3\tValut\t300\tm2'); await p.click('#impParse'); await p.waitForTimeout(200); await p.click('#impGo'); await p.waitForTimeout(500);
+  await p.click('#vGantt'); await p.waitForTimeout(500);
+  const info = await p.evaluate(() => { const a = __aik(); return { n: a.lines.length, md: a.LOCS.reduce((m, x) => Math.max(m, (x.path ? x.path.length : 1) - 1), 0) }; });
+  ok(info.n >= 3 && info.md >= 1, 'oletusprojektissa tehtäviä ja sijaintipuu: ' + JSON.stringify(info));
+  const box = async i => p.evaluate(i => { const e = document.querySelector('#gantt [data-gr="gorder"][data-gi="' + i + '"]'); const r = e.getBoundingClientRect(); return { x: r.left + 40, y: r.top + r.height / 2 }; }, i);
+  const rowsI = await p.evaluate(() => __aik().gRows.map((r, i) => (r.line != null && !r.entry && !r.nh && (r.g || r.flat)) ? i : -1).filter(i => i >= 0));
+  ok(rowsI.length >= 3, 'tehtävärivejä ' + rowsI.length);
+  const b0 = await box(rowsI[0]);
+  await p.mouse.click(b0.x, b0.y, { button: 'right' }); await p.waitForTimeout(300);
+  const n = await p.evaluate(() => document.querySelectorAll('#ctxMenu input[data-mloc]').length);
+  ok(n > 3, 'yksittäisen tehtävän valikossa sijaintipuu: ' + n);
+  ok(await p.evaluate(() => [...document.querySelectorAll('#ctxMenu [data-cx="mta"]')].length) > 1, 'Tahtialue-valinnat mukana');
+  const t0 = await p.evaluate(() => { const A = __aik(); return A.tasks(A.lines[0]).length; });
+  await p.evaluate(() => { const i = [...document.querySelectorAll('#ctxMenu input[data-mloc]')]; i.find(x => x.parentNode.textContent.trim() === 'Kerros 3').click(); }); await p.waitForTimeout(400);
+  const t1 = await p.evaluate(() => { const A = __aik(); return A.tasks(A.lines[0]).length; });
+  const t2 = await p.evaluate(() => { const A = __aik(); return A.tasks(A.lines[1]).length; });
+  ok(t1 < t0 && t2 === t0, 'vain valitulta tehtävältä pois: ' + t0 + ' -> ' + t1 + ', toinen ' + t2);
+  ok(errs.length === 0, 'ei virheitä ' + errs.join('|'));
+  await b.close(); if (fail) process.exit(1); console.log('OK');
+})();
