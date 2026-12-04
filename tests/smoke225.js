@@ -33,7 +33,14 @@ const { chromium } = require('playwright');
   await p.mouse.move(tree.r + 8, tree.y, { steps: 3 }); await p.waitForTimeout(150);
   ok(await p.evaluate(() => [...document.querySelectorAll('#ctxMenu .ctx-subm .ctx-subm')].some(x => x.querySelector('input[data-mloc]') && getComputedStyle(x).visibility === 'visible')), 'hieman reunan yli: puu pysyy auki');
   await p.mouse.move(tree.r + 300, tree.y + 300); await p.waitForTimeout(900);
-  ok(await p.evaluate(() => ![...document.querySelectorAll('#ctxMenu .ctx-subm .ctx-subm')].some(x => x.querySelector('input[data-mloc]') && getComputedStyle(x).visibility === 'visible')), 'kauempana: sulkeutuu viiveellä');
+  ok(await p.evaluate(() => [...document.querySelectorAll('#ctxMenu .ctx-subm .ctx-subm')].some(x => x.querySelector('input[data-mloc]') && getComputedStyle(x).visibility === 'visible')), 'kauempana: pysyy auki');
+  // rullaus ja palkin veto: valikko pysyy auki
+  const sc = await p.evaluate(() => { const t = [...document.querySelectorAll('#ctxMenu .ctx-subm .ctx-subm')].filter(x => x.querySelector('input[data-mloc]'))[0]; t.style.maxHeight = '90px'; const r = t.getBoundingClientRect(); return { x: r.left + 40, y: r.top + 40, can: t.scrollHeight > t.clientHeight }; });
+  ok(sc.can, 'puu vieritettävä');
+  await p.mouse.move(sc.x, sc.y); await p.mouse.wheel(0, 120); await p.waitForTimeout(250);
+  ok(await p.evaluate(() => { const t = [...document.querySelectorAll('#ctxMenu .ctx-subm .ctx-subm')].filter(x => x.querySelector('input[data-mloc]'))[0]; return t.scrollTop > 0 && getComputedStyle(t).visibility === 'visible'; }), 'rulla vierittää, valikko auki');
+  await p.mouse.click(5, 5); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => document.getElementById('ctxMenu').hidden), 'ulkopuolinen klikkaus sulkee');
   ok(errs.length === 0, 'ei virheitä ' + errs.join('|'));
   await b.close(); if (fail) process.exit(1); console.log('OK');
 })();

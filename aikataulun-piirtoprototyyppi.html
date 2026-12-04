@@ -105,8 +105,7 @@ h1 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -.01em; }
 #ctxMenu .ctx-h { padding: 4px 8px 6px; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--grid); margin-bottom: 4px; }
 #ctxMenu .ctx-sub { position: relative; }
 #ctxMenu .ctx-subm { display: block; visibility: hidden; opacity: 0; transition: visibility 0s linear .45s, opacity 0s linear .45s; position: absolute; left: 100%; top: -5px; min-width: 210px; background: var(--panel); border: 1px solid var(--grid2); border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.22); padding: 4px; }
-#ctxMenu .ctx-sub:hover > .ctx-subm, #ctxMenu .ctx-sub.open > .ctx-subm { visibility: visible; opacity: 1; transition-delay: 0s; }
-#ctxMenu .ctx-subm::before { content: ''; position: absolute; inset: -12px -16px -12px -4px; z-index: -1; }
+#ctxMenu .ctx-sub.open > .ctx-subm { visibility: visible; opacity: 1; transition-delay: 0s; }
 #ctxMenu.flip .ctx-subm { left: auto; right: 100%; }
 #ctxMenu .ctx-n { padding: 2px 8px 4px; color: var(--muted); font-size: 12px; }
 #ctxMenu button { display: block; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 5px; padding: 6px 8px; font: inherit; color: inherit; cursor: pointer; }
@@ -3473,9 +3472,18 @@ const XLS = (() => {
     ctx.classList.toggle('flip', x + w + 230 > window.innerWidth); ctx.style.left = Math.max(4, Math.min(x, window.innerWidth - w - 8)) + 'px'; ctx.style.top = Math.max(4, Math.min(y, window.innerHeight - h - 8)) + 'px';
     const b = ctx.querySelector('button:not(:disabled)'); if (b) b.focus();
   }
+  ctx.addEventListener('mouseover', e => { // alavalikko aukeaa osoittamalla ja pysyy auki, kunnes osoitetaan toista kohtaa tai klikataan valikon ulkopuolelle
+    let node = e.target; if (!node || node === ctx || !node.parentNode) return;
+    while (node && node !== ctx) {
+      const box = (node.parentNode.closest && node.parentNode.closest('.ctx-subm')) || ctx; let c = node; while (c && c.parentNode !== box) c = c.parentNode; if (!c) break;
+      [...box.children].forEach(x => { if (x !== c && x.classList && x.classList.contains('ctx-sub')) x.classList.remove('open'); });
+      if (c.classList && c.classList.contains('ctx-sub')) c.classList.add('open');
+      node = box === ctx ? null : box;
+    }
+  });
   ctx.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.mloc != null) gMultiLoc(String(t.dataset.mloc).split(','), 'tog'); });
   ctx.addEventListener('click', e => {
-    const b = e.target.closest('[data-cx]'); if (!b || b.disabled) return; const id = b.dataset.id, a = b.dataset.cx; if (a === 'addtoggle') { b.parentNode.classList.toggle('open'); return; } if (a === 'mlall') { gMultiLoc(null, 'all'); return; } closeCtx();
+    const b = e.target.closest('[data-cx]'); if (!b || b.disabled) return; const id = b.dataset.id, a = b.dataset.cx; if (a === 'addtoggle') { b.parentNode.classList.add('open'); return; } if (a === 'mlall') { gMultiLoc(null, 'all'); return; } closeCtx();
     if (a === 'mi' || a === 'mo') gMultiIndent(a === 'mo');
     else if (a === 'md') gMultiDelete();
     else if (a === 'mg') gMultiGroup();
@@ -3501,7 +3509,7 @@ const XLS = (() => {
   });
   document.addEventListener('pointerdown', e => { if (!ctx.hidden && !ctx.contains(e.target)) closeCtx(); }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCtx(); });
-  window.addEventListener('scroll', closeCtx, true); window.addEventListener('resize', closeCtx); window.addEventListener('blur', closeCtx);
+  window.addEventListener('scroll', e => { if (e.target && e.target !== document && ctx.contains(e.target)) return; closeCtx(); }, true); // valikon oma vieritys ei sulje sitä window.addEventListener('resize', closeCtx); window.addEventListener('blur', closeCtx);
   let tradeOpen = false;
   function tradeSect(t) {
     const sw = PALETTE.map(c => '<button type="button" style="background:var(' + c + ')" aria-label="Väri" aria-pressed="' + (t.col === c) + '" data-act="tcol" data-col="' + c + '" data-id="' + t.id + '"></button>').join('');
@@ -4456,7 +4464,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '308'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '309'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
