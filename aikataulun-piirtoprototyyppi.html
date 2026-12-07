@@ -3979,11 +3979,12 @@ const XLS = (() => {
         svg.setPointerCapture(e.pointerId); e.preventDefault(); render(); return;
       }
     }
-    if (G.rows && G.rows.some(r => r.coll) && role !== 'body' && role !== 'lbl') { toast('Piirtäminen ja viivan alun tai lopun muutos toimivat vain, kun sijaintiryhmiä ei ole tiivistetty (ylin Taso). Sijaintien rajaus (Näytä) ei estä muokkausta.'); return; }
+    const collP = !!(G.rows && G.rows.some(r => r.coll)); // tiivistetty taso: alkua ja loppua voi siirtää vain ajassa (sijainnit säilyvät)
+    if (collP && role !== 'body' && role !== 'lbl' && role !== 'hs' && role !== 'he') { toast('Piirtäminen toimii vain, kun sijaintiryhmiä ei ole tiivistetty (ylin Taso). Viivan alkua ja loppua voi siirtää ajassa myös tiivistettynä. Sijaintien rajaus (Näytä) ei estä muokkausta.'); return; }
     if (role === 'body' || role === 'hs' || role === 'he') gEnsureRoom();
     if (role === 'body' || role === 'hs' || role === 'he' || role === 'lbl') {
       const l = byId(el.dataset.id); if (!l) return;
-      selId = l.id; drag = { type: role, id: l.id, p0: P, orig: Object.assign({}, l), snap: snapshot(), base: JSON.parse(JSON.stringify(lines)) };
+      selId = l.id; drag = { type: role, id: l.id, p0: P, coll: collP, orig: Object.assign({}, l), snap: snapshot(), base: JSON.parse(JSON.stringify(lines)) };
     } else if (P.x >= G.LEFT && P.y >= G.TOP && P.y <= G.TOP + G.bodyH) {
       if (!trade(drawTrade)) { const tt = newTrade(); tt.tmp = true; drawTrade = tt.id; }
       selId = null; drag = { type: 'draw', p0: P, snap: snapshot() };
@@ -4014,8 +4015,8 @@ const XLS = (() => {
       const l = byId(drag.id), o = drag.orig; if (!l) return;
       if (drag.type === 'body') { Object.assign(l, o); { const st = snapStep(); l.start = clamp(o.start + Math.round((c2w((P.x - G.LEFT) / G.dayW + gOff) - c2w((drag.p0.x - G.LEFT) / G.dayW + gOff)) / st) * st, 0, N_DAYS - span(l)); } }
       else if (drag.type === 'lbl') { l.lblT = labelT(segsOf(l, true), P); }
-      else if (drag.type === 'he') { Object.assign(l, o); setSpan(l, o.start, o.from, dayAt(P.x, 'round'), locAt(P.y)); }
-      else { const endFixed = lineEnd(o); Object.assign(l, o); setSpan(l, dayAt(P.x, 'round'), locAt(P.y), endFixed, o.to); }
+      else if (drag.type === 'he') { Object.assign(l, o); setSpan(l, o.start, o.from, dayAt(P.x, 'round'), drag.coll ? o.to : locAt(P.y)); }
+      else { const endFixed = lineEnd(o); Object.assign(l, o); setSpan(l, dayAt(P.x, 'round'), drag.coll ? o.from : locAt(P.y), endFixed, o.to); }
     }
     renderSoon();
   });
@@ -4465,7 +4466,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '310'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '311'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
