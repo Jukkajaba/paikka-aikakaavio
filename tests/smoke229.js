@@ -19,6 +19,8 @@ const { chromium } = require('playwright');
   await p.selectOption('#impBody select[data-irk="2"]', { label: '+ Kirjoita oma…' });
   await p.fill('#impBody input[data-irk="2"]', 'Päällysrakenne'); await p.dispatchEvent('#impBody input[data-irk="2"]', 'change');
   await p.selectOption('#impBody select[data-irk="3"]', '');
+  await p.mouse.click(5, 5); await p.waitForTimeout(200);
+  ok(await p.evaluate(() => document.getElementById('impBox').classList.contains('on')), 'taustan klikkaus ei sulje ikkunaa');
   await p.click('#impGo'); await p.waitForTimeout(500);
   const r = await p.evaluate(() => { const A = __aik(); const nm = id => { const g = A.groups.find(x => x.id === id); return g ? g.name : ''; }; return A.lines.map(l => (A.trade(l.trade).name) + ':' + nm(l.grp)).join('|'); });
   ok(r === 'Leikkaus:Maanrakennus|Penger:Silta|Paalutus:Päällysrakenne|Kansilaatta:', 'ryhmät tuonnin jälkeen: ' + r);
