@@ -4338,6 +4338,10 @@ const XLS = (() => {
     if (e.key === 'Tab' && view === 'gantt' && selId != null && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(button|a|summary|details)$/i.test((document.activeElement || {}).tagName || '') && byId(selId)) { e.preventDefault(); if (e.shiftKey) gOutdent(selId); else gIndent(selId); render(); return; }
     if (e.key === 'Tab' && view === 'gantt' && selGrp && selId == null && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(button|a|summary|details)$/i.test((document.activeElement || {}).tagName || '')) { e.preventDefault(); if (e.shiftKey) gOutdent(selGrp, 'group'); else gIndent(selGrp, 'group'); render(); return; }
     if (selGrp && selId == null && (e.key === 'Delete' || e.key === 'Backspace') && groups.some(x => x.id === selGrp)) { e.preventDefault(); act('grpdel', selGrp); return; } // ylätehtävän poisto: tehtävät säilyvät
+    if ((e.key === 'Delete' || e.key === 'Backspace') && view === 'takt' && tkTr.size > 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { // Tahti: usean valitun tehtävän poisto kerralla (yksi Kumoa palauttaa kaikki)
+      const del = [...tkTr].map(byId).filter(Boolean); if (del.length) { e.preventDefault(); pushUndo(snapshot()); const tr = new Set(del.map(x => x.trade)); lines = lines.filter(x => del.indexOf(x) < 0); TRADES = TRADES.filter(t => !tr.has(t.id) || lines.some(x => x.trade === t.id));
+        if (!trade(drawTrade)) { const nt = TRADES.find(x => !x.flat) || TRADES[0]; drawTrade = nt ? nt.id : null; } tkTr.clear(); selId = null; selGrp = null; selLoc = null; selDep = null; pruneDeps(); render(); return; }
+    }
     const l = byId(selId); if (!l) return;
     if ((e.key === 'Delete' || e.key === 'Backspace') && view === 'gantt' && !l.flat && selLoc && selLoc.l === l.id) { e.preventDefault(); gRemoveLoc(l, selLoc.loc); return; } // valittu sijaintirivi: poistuu vain sijainti, ei koko tehtävä
     if ((e.key === 'Delete' || e.key === 'Backspace') && view === 'gantt' && !l.flat && selNode && selNode.sid === selId && selNode.sg === selGrp && (selNode.l == null || selNode.l === l.id)) { // valittu aluerivi (esim. Kerros 1): poistuu alue sijainteineen, ei koko tehtävä
@@ -4475,7 +4479,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '315'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '316'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
