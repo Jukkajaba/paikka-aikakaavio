@@ -713,6 +713,17 @@ function violations(lines) {
 // resurssityypit: pääresurssi määrää keston (määrä ÷ (työsaavutus × resurssien lkm)); oletus = työntekijät
 const DEF_RES = () => [{ id: 'hlo', name: 'Työntekijät', unit: 'hlö' }];
 let RES = DEF_RES();
+// vastuut (urakoitsija, työnjohtaja ym.): {id, name, col, avail?, kind?}. Tehtävällä l.resp = [id,…] (ensimmäinen = päävastuu), työlajilla t.resp = oletus
+let RESP = [];
+const respById = id => RESP.find(r => r.id === id) || null;
+const respOf = l => { // tehtävän voimassa olevat vastuut: oma lista, muuten työlajin oletus
+  if (!l) return []; const t = TRADES.find(x => x.id === l.trade), src = Array.isArray(l.resp) ? l.resp : (t && Array.isArray(t.resp) ? t.resp : []);
+  return src.map(respById).filter(Boolean);
+};
+function respAdd(name, o) { // lisää vastuun, palauttaa sen (tai olemassa olevan samalla nimellä)
+  const nm = String(name || '').trim().slice(0, 24); if (!nm) return null; const ex = RESP.find(r => r.name.toLowerCase() === nm.toLowerCase()); if (ex) return ex;
+  o = o || {}; const r = { id: uid('V'), name: nm, col: o.col || PALETTE[RESP.length % PALETTE.length] }; if (o.avail > 0) r.avail = Math.round(o.avail); if (o.kind) r.kind = String(o.kind).slice(0, 12); RESP.push(r); return r;
+}
 const resById = id => RES.find(r => r.id === id) || RES[0];
 const resIdOf = t => (t && t.res && RES.some(r => r.id === t.res)) ? t.res : RES[0].id;
 const resUnit = t => resById(resIdOf(t)).unit || 'kpl';
@@ -1232,7 +1243,11 @@ const XLS = (() => {
     ];
   }
   const byId = id => lines.find(l => String(l.id) === String(id));
-  const snapshot = () => JSON.stringify({ lines: lines, groups: groups, baselines: baselines, blShow: blShow, miles: miles, statusDay: statusDay, stAuto: stAuto, locs: LOCS, lt: LT, trades: TRADES, deps: deps, weeks: N_WEEKS, target: target, mdlTpl: mdlTpl, res: RES, cal: CAL });
+  function respDel(id) { // poistaa vastuun ja siivoaa viittaukset tehtäviltä ja työlajeilta
+    RESP = RESP.filter(r => r.id !== id); const cl = a => Array.isArray(a) ? a.filter(x => x !== id) : a;
+    lines.forEach(l => { if (Array.isArray(l.resp)) l.resp = cl(l.resp); }); TRADES.forEach(t => { if (Array.isArray(t.resp)) t.resp = cl(t.resp); });
+  }
+  const snapshot = () => JSON.stringify({ lines: lines, groups: groups, baselines: baselines, blShow: blShow, miles: miles, statusDay: statusDay, stAuto: stAuto, locs: LOCS, lt: LT, trades: TRADES, deps: deps, weeks: N_WEEKS, target: target, mdlTpl: mdlTpl, res: RES, resp: RESP, cal: CAL });
   function syncWeeks() {
     const w = document.getElementById('weeks'), t = document.getElementById('target');
     if (w) w.value = N_WEEKS; if (t) { t.max = N_WEEKS; t.value = target; }
@@ -1241,6 +1256,7 @@ const XLS = (() => {
   function restore(s) {
     const o = JSON.parse(s); setCal(o.cal); setWeeks(o.weeks || 26); lines = o.lines; groups = o.groups || []; baselines = o.baselines || []; blShow = o.blShow || null; miles = Array.isArray(o.miles) ? o.miles : []; statusDay = o.statusDay != null ? o.statusDay : null; stAuto = !!o.stAuto; LT = ltFrom(o); syncLocs(); TRADES = o.trades; deps = o.deps || []; selDep = null; mdlTpl = typeof o.mdlTpl === 'string' ? o.mdlTpl : ''; if (o.target) target = o.target; syncWeeks();
     if (Array.isArray(o.res) && o.res.length) RES = o.res; if (!RES.some(r => r.id === hRes)) hRes = RES[0].id;
+    RESP = Array.isArray(o.resp) ? o.resp : [];
     if (!trade(drawTrade)) drawTrade = TRADES.length ? TRADES[0].id : null;
     if (selId !== null && !byId(selId)) selId = null;
   }
@@ -2589,6 +2605,11 @@ const XLS = (() => {
 
   // ---- Resurssit-paneeli ----
   const resCard = document.getElementById('resCard'); let resSig = '';
+  function respTradeRows(t) { // työlajin oletusvastuut (perivät kaikki työlajin tehtävät, ellei tehtävällä ole omia)
+    const cur = (Array.isArray(t.resp) ? t.resp : []).map(respById).filter(Boolean), free = RESP.filter(r => !cur.some(c => c.id === r.id));
+    return cur.map(r => '<div class="trow"><span class="lab">Vastuu</span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(' + esc(r.col) + ');margin-right:4px"></span>' + esc(r.name) + ' <button type="button" data-ract="vxdel" data-tm="' + esc(t.id) + '" data-vid="' + esc(r.id) + '" aria-label="Poista oletusvastuu">✕</button></div>').join('') +
+      (free.length ? '<div class="trow"><select data-vtadd="' + esc(t.id) + '" aria-label="Työlajin oletusvastuu"><option value="">+ Oletusvastuu…</option>' + free.map(r => '<option value="' + esc(r.id) + '">' + esc(r.name) + '</option>').join('') + '</select></div>' : '');
+  }
   function renderResPanel(force) {
     if (!vis.res || !resCard) return;
     if (!RES.some(r => r.id === hRes)) hRes = RES[0].id;
@@ -2597,6 +2618,9 @@ const XLS = (() => {
     h += '<div class="lab2" style="margin-top:8px">Resurssityypit</div><table style="width:100%;border-collapse:collapse;font-size:12px"><tr><th align="left">Nimi</th><th align="left">Yks.</th><th align="left" title="Montako on käytössä. Tyhjä = ei rajaa">Käytössä</th><th></th></tr>' +
       RES.map((r, i) => '<tr><td><input class="txt" style="width:100px" type="text" maxlength="24" value="' + esc(r.name) + '" data-rf="name" data-rid="' + esc(r.id) + '" aria-label="Nimi"></td><td><input class="txt" style="width:44px" type="text" maxlength="6" value="' + esc(r.unit) + '" data-rf="unit" data-rid="' + esc(r.id) + '" aria-label="Yksikkö"></td><td><input class="num" style="width:56px" type="number" min="1" step="1" value="' + (r.avail || '') + '" data-rf="avail" data-rid="' + esc(r.id) + '" aria-label="Käytössä"></td><td>' + (i ? '<button type="button" data-ract="del" data-rid="' + esc(r.id) + '" aria-label="Poista resurssi" title="Poista resurssi (työlajit palaavat oletusresurssiin)">✕</button>' : '') + '</td></tr>').join('') + '</table>' +
       '<div class="row"><input id="rp-new" class="txt" style="width:100px" type="text" maxlength="24" placeholder="Kaivinkone"> <input id="rp-unit" class="txt" style="width:44px" type="text" maxlength="6" value="kpl" aria-label="Yksikkö"> <button type="button" data-ract="add">Lisää resurssi</button></div>';
+    h += '<div class="lab2" style="margin-top:8px">Vastuut</div><p class="ok" style="margin:2px 0 6px">Kuka tehtävästä vastaa (urakoitsija, työnjohtaja). Tehtävällä voi olla useita vastuullisia. Kapasiteetti ei muuta kestoa, vain varoittaa ylityksestä.</p>' + (RESP.length ? '<table style="width:100%;border-collapse:collapse;font-size:12px"><tr><th></th><th align="left">Nimi</th><th align="left" title="Montako henkilöä on käytössä. Tyhjä = ei rajaa">Käytössä (hlö)</th><th></th></tr>' +
+      RESP.map(r => '<tr><td><button type="button" class="vsw" style="width:18px;height:18px;border-radius:4px;border:1px solid var(--ink);background:var(' + esc(r.col) + ')" data-ract="vcol" data-vid="' + esc(r.id) + '" aria-label="Vaihda väri" title="Vaihda väri"></button></td><td><input class="txt" style="width:110px" type="text" maxlength="24" value="' + esc(r.name) + '" data-vf="name" data-vid="' + esc(r.id) + '" aria-label="Vastuun nimi"></td><td><input class="num" style="width:56px" type="number" min="1" step="1" value="' + (r.avail || '') + '" data-vf="avail" data-vid="' + esc(r.id) + '" aria-label="Käytössä"></td><td><button type="button" data-ract="vdel" data-vid="' + esc(r.id) + '" aria-label="Poista vastuu" title="Poista vastuu (poistuu myös tehtäviltä ja työlajeilta)">✕</button></td></tr>').join('') + '</table>' : '<p class="ok" style="margin:2px 0 6px">Ei vielä vastuita.</p>') +
+      '<div class="row"><input id="rv-new" class="txt" style="width:140px" type="text" maxlength="24" placeholder="Urakoitsija tai henkilö" aria-label="Uusi vastuu"> <button type="button" data-ract="vadd">Lisää vastuu</button></div>';
     h += '<div class="lab2" style="margin-top:8px">Työlajien resurssit</div><p class="ok" style="margin:2px 0 6px">Pääresurssi määrää keston (määrä ÷ (työsaavutus × lukumäärä)). Lisäresurssi tarvitaan pääresurssia kohden annetun määrän verran.</p>';
     h += TRADES.filter(t => !t.flat || lines.some(l => l.trade === t.id)).map(t => {
       const main = resIdOf(t), ex = (t.extra || []).filter(e => e.res !== main);
@@ -2604,7 +2628,7 @@ const XLS = (() => {
       return '<div class="task" style="' + (t.id === selT ? 'background:var(--band);outline:1px solid var(--ink);border-radius:4px;' : '') + 'margin:0 0 6px;padding:4px 6px"><div class="tmeta"><b>' + esc(t.name) + '</b></div>' +
         '<div class="trow"><span class="lab">Pääresurssi</span><select data-tm="' + esc(t.id) + '">' + RES.map(r => o(r.id, main, r.name + ' (' + r.unit + ')')).join('') + '</select></div>' +
         ex.map((e, k) => '<div class="trow"><span class="lab">+ ' + esc(resById(e.res).name) + '</span><input class="num" style="width:52px" type="number" min="0.1" step="any" value="' + e.n + '" data-xn="' + esc(t.id) + '" data-xi="' + k + '" aria-label="Määrä pääresurssia kohden"> ' + esc(resById(e.res).unit) + '/' + esc(resById(main).unit) + ' <button type="button" data-ract="xdel" data-tm="' + esc(t.id) + '" data-xi="' + k + '" aria-label="Poista lisäresurssi">✕</button></div>').join('') +
-        (free.length ? '<div class="trow"><select data-xadd="' + esc(t.id) + '"><option value="">+ Lisäresurssi…</option>' + free.map(r => o(r.id, '', r.name)).join('') + '</select></div>' : '') + '</div>';
+        (free.length ? '<div class="trow"><select data-xadd="' + esc(t.id) + '"><option value="">+ Lisäresurssi…</option>' + free.map(r => o(r.id, '', r.name)).join('') + '</select></div>' : '') + respTradeRows(t) + '</div>';
     }).join('');
     if (!force && h === resSig) return; resSig = h; resCard.innerHTML = h;
   }
@@ -2616,11 +2640,17 @@ const XLS = (() => {
       if (!nm || RES.some(r => r.name.toLowerCase() === nm.toLowerCase())) return; pushUndo(snapshot()); const r = { id: uid('R'), name: nm, unit: un }; RES.push(r); render(); return; // kuvaaja jää nykyiselle resurssityypille (uusi tyyppi on tyhjä, kunnes sitä käytetään tehtävissä)
     }
     if (a === 'del') { const id = b.dataset.rid; if (RES[0].id === id) return; pushUndo(snapshot()); RES = RES.filter(r => r.id !== id); TRADES.forEach(t => { if (t.res === id) delete t.res; if (t.extra) { t.extra = t.extra.filter(x => x.res !== id); if (!t.extra.length) delete t.extra; } }); if (hRes === id) hRes = RES[0].id; render(); return; }
+    if (a === 'vadd') { const nm = (resCard.querySelector('#rv-new').value || '').trim(); if (!nm || RESP.some(r => r.name.toLowerCase() === nm.toLowerCase())) return; pushUndo(snapshot()); respAdd(nm); render(); return; }
+    if (a === 'vdel') { if (!respById(b.dataset.vid)) return; pushUndo(snapshot()); respDel(b.dataset.vid); render(); return; }
+    if (a === 'vcol') { const r = respById(b.dataset.vid); if (!r) return; pushUndo(snapshot()); r.col = PALETTE[(PALETTE.indexOf(r.col) + 1) % PALETTE.length]; render(); return; }
+    if (a === 'vxdel') { const t = trade(b.dataset.tm); if (!t || !Array.isArray(t.resp)) return; pushUndo(snapshot()); t.resp = t.resp.filter(x => x !== b.dataset.vid); if (!t.resp.length) delete t.resp; render(); return; }
     if (a === 'xdel') { const t = trade(b.dataset.tm); if (!t) return; const main = resIdOf(t); pushUndo(snapshot()); const ex = (t.extra || []).filter(x => x.res !== main); ex.splice(+b.dataset.xi, 1); t.extra = ex; if (!ex.length) delete t.extra; render(); }
   });
   resCard.addEventListener('change', e => {
     const t = e.target, d = t.dataset || {};
     if (d.ract === 'show') { hRes = t.value; render(); return; }
+    if (d.vf) { const r = respById(d.vid); if (!r) return; pushUndo(snapshot()); if (d.vf === 'name') { const v = t.value.trim().slice(0, 24); if (v && !RESP.some(x => x !== r && x.name.toLowerCase() === v.toLowerCase())) r.name = v; } else if (d.vf === 'avail') { const v = Math.round(+t.value); if (v >= 1) r.avail = v; else delete r.avail; } render(); renderResPanel(true); return; }
+    if (d.vtadd != null) { const tr = trade(d.vtadd); if (!tr || !t.value || !respById(t.value)) return; pushUndo(snapshot()); tr.resp = (Array.isArray(tr.resp) ? tr.resp : []).concat([t.value]); render(); return; }
     if (d.rf) { const r = RES.find(x => x.id === d.rid); if (!r) return; pushUndo(snapshot()); if (d.rf === 'name') { const v = t.value.trim().slice(0, 24); if (v) r.name = v; } else if (d.rf === 'unit') { const v = t.value.trim().slice(0, 6); if (v) r.unit = v; } else if (d.rf === 'avail') { const v = Math.round(+t.value); if (v >= 1) r.avail = v; else delete r.avail; } render(); return; }
     if (d.tm != null && t.tagName === 'SELECT') { const tr = trade(d.tm); if (!tr || !RES.some(r => r.id === t.value)) return; pushUndo(snapshot()); tr.res = t.value; if (tr.extra) { tr.extra = tr.extra.filter(x => x.res !== t.value); if (!tr.extra.length) delete tr.extra; } render(); return; }
     if (d.xadd != null) { const tr = trade(d.xadd); if (!tr || !t.value || !RES.some(r => r.id === t.value)) return; pushUndo(snapshot()); tr.extra = (tr.extra || []).concat([{ res: t.value, n: 1 }]); render(); return; }
@@ -2749,7 +2779,7 @@ const XLS = (() => {
     if (t.id === 'schFile' && t.files && t.files[0] && /\.xlsx$/i.test(t.files[0].name)) { const fr = new FileReader(); fr.onload = async () => { try { const rows = await XLS.read(fr.result); schBox.querySelector('#schTxt').value = schTsv(rows); schLoad(schTsv(rows)); } catch (er) { schBox.querySelector('#schBody').innerHTML = '<p class="w">Excel-tiedostoa ei voitu lukea (' + esc(er.message || er) + '). Kopioi taulukko Excelistä ja liitä se yllä olevaan kenttään.</p>'; } }; fr.readAsArrayBuffer(t.files[0]); return; }
     if (t.id === 'schFile' && t.files && t.files[0]) { const fr = new FileReader(); fr.onload = () => { let tx = String(fr.result || ''); if (tx.charCodeAt(0) === 0xfeff) tx = tx.slice(1); schBox.querySelector('#schTxt').value = tx; schLoad(tx); }; fr.readAsText(t.files[0], 'utf-8'); }
   });
-  window.__aik = () => ({ setLocSel: setLocSel, gIndent: gIndent, gOutdent: gOutdent, dupLine: dupLine, addFlat: addFlatTask, milesF: () => miles, applyAreas: () => { applyAreas(); syncLocs(); }, gApply: gApply, gCell: gCell, gRowsF: () => gRows, cpm: () => CPM ? { n: CPM.n, crit: CPM.crit.size, dep: CPM.depCrit.size, end: CPM.end, flt: [...CPM.flt.values()] } : null, lines: lines, groups: groups, tasks: tasks, totalQty: totalQty, LOCS: LOCS, trade: trade, selLoc: selLoc, selId: selId, deps: deps, LT: LT, TRADES: TRADES, gRows: gRows, prtDoc: buildPrintDoc, schExport: schExport, schTsv: schTsv, schLoad: schLoad, XLS: XLS, schApply: schApply, SCH: SCH, stateObj: () => stateObj() });
+  window.__aik = () => ({ respF: () => RESP, respOf: respOf, respAdd: respAdd, respDel: respDel, setLocSel: setLocSel, gIndent: gIndent, gOutdent: gOutdent, dupLine: dupLine, addFlat: addFlatTask, milesF: () => miles, applyAreas: () => { applyAreas(); syncLocs(); }, gApply: gApply, gCell: gCell, gRowsF: () => gRows, cpm: () => CPM ? { n: CPM.n, crit: CPM.crit.size, dep: CPM.depCrit.size, end: CPM.end, flt: [...CPM.flt.values()] } : null, lines: lines, groups: groups, tasks: tasks, totalQty: totalQty, LOCS: LOCS, trade: trade, selLoc: selLoc, selId: selId, deps: deps, LT: LT, TRADES: TRADES, gRows: gRows, prtDoc: buildPrintDoc, schExport: schExport, schTsv: schTsv, schLoad: schLoad, XLS: XLS, schApply: schApply, SCH: SCH, stateObj: () => stateObj() });
   window.__aik0 = window.__aik; window.__aik = function () { const o = window.__aik0.apply(this, arguments); o.unlockQty = id => qUnl.add(id); return o; };
   document.getElementById('impBtn').addEventListener('click', () => { impBox.classList.add('on'); });
   impBox.addEventListener('change', e => {
@@ -4432,7 +4462,7 @@ const XLS = (() => {
   stage.addEventListener('pointerup', endPn); stage.addEventListener('pointercancel', endPn);
 
   // ---------- tallennus (db: projects/<id>), vienti ja tuonti ----------
-  const stateObj = () => ({ v: SCHEMA(), lines: lines, groups: groups, baselines: baselines, blShow: blShow, miles: miles, statusDay: statusDay, stAuto: stAuto, mdlTpl: mdlTpl, deps: deps, locs: LOCS, lt: LT, trades: TRADES, target: target, weeks: N_WEEKS, nextId: nextId, nextDepId: nextDepId, drawTrade: drawTrade, view: { lcol: [...lcol], hid: [...locHid], gc: gClosed, zv: gVisW, rh: gRowK, cols: gCols, cw: gColW, tx: gTxt }, imp: impSaved, res: RES, cal: CAL, snap: SNAPK });
+  const stateObj = () => ({ v: SCHEMA(), lines: lines, groups: groups, baselines: baselines, blShow: blShow, miles: miles, statusDay: statusDay, stAuto: stAuto, mdlTpl: mdlTpl, deps: deps, locs: LOCS, lt: LT, trades: TRADES, target: target, weeks: N_WEEKS, nextId: nextId, nextDepId: nextDepId, drawTrade: drawTrade, view: { lcol: [...lcol], hid: [...locHid], gc: gClosed, zv: gVisW, rh: gRowK, cols: gCols, cw: gColW, tx: gTxt }, imp: impSaved, res: RES, resp: RESP, cal: CAL, snap: SNAPK });
   const stateJson = () => JSON.stringify({ n: projName, s: stateObj() });
   const newPid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const hhmm = d => d.toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit' });
@@ -4473,13 +4503,16 @@ const XLS = (() => {
     { const vw = st.view || {}; lcol = new Set(Array.isArray(vw.lcol) ? vw.lcol : []); locHid = new Set(Array.isArray(vw.hid) ? vw.hid : []); gClosed = vw.gc && typeof vw.gc === 'object' ? vw.gc : {}; if (vw.zv >= 4 && vw.zv <= 260) gVisW = Math.round(vw.zv); gRowK = ROWH[vw.rh] ? vw.rh : 'n'; gCols = Array.isArray(vw.cols) ? vw.cols.filter(k => COLORDER.indexOf(k) >= 0) : COLDEFAULT.slice(); gColW = {}; if (vw.cw && typeof vw.cw === 'object') COLORDER.forEach(k => { if (+vw.cw[k] >= 36 && +vw.cw[k] <= 260) gColW[k] = Math.round(+vw.cw[k]); }); gTxt = !!vw.tx; try { document.getElementById('rowSel').value = gRowK; } catch (e) { } }
     selId = null; selDep = null; undoStack = [];
     RES = Array.isArray(st.res) && st.res.length && st.res.every(r => r && r.id && r.name) ? st.res.map(r => ({ id: String(r.id), name: String(r.name).slice(0, 24), unit: String(r.unit || 'kpl').slice(0, 6), avail: r.avail > 0 ? +r.avail : undefined })) : DEF_RES(); if (!RES.some(r => r.id === hRes)) hRes = RES[0].id;
+    RESP = Array.isArray(st.resp) ? st.resp.filter(r => r && r.id && r.name).map(r => { const o = { id: String(r.id), name: String(r.name).slice(0, 24), col: PALETTE.indexOf(r.col) >= 0 ? r.col : PALETTE[0] }; if (r.avail > 0) o.avail = Math.round(+r.avail); if (r.kind) o.kind = String(r.kind).slice(0, 12); return o; }) : [];
+    { const ok = a => Array.isArray(a) ? a.filter(x => RESP.some(r => r.id === x)) : undefined; lines.forEach(l => { const v = ok(l.resp); if (v) l.resp = v; else delete l.resp; }); TRADES.forEach(t => { const v = ok(t.resp); if (v) t.resp = v; else delete t.resp; }); }
+    _uid = Math.max(_uid, maxNum(RESP));
     syncWeeks(); try { impLoad(st.imp); } catch (err) { }
   }
 
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '316'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '317'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
@@ -4649,7 +4682,7 @@ const XLS = (() => {
     if (st) applyState(st);
     else {
       setCal(Object.assign(CAL_DEF(), { hol: true })); if (kind === 'blank') { LT = []; syncLocs(); TRADES = []; drawTrade = null; } else { LT = ltFrom({ locs: defaultLocs() }); syncLocs(); TRADES = defaultTrades(); drawTrade = 'levytys'; } target = 16; setWeeks(26); syncWeeks(); needRoom = true;
-      RES = DEF_RES(); hRes = RES[0].id; groups = []; baselines = []; blShow = null; miles = []; mileSel = null; statusDay = null; stAuto = false; mdlTpl = ''; if (kind === 'example') { lines = seed(); deps = seedDeps(); } else { lines = []; deps = []; nextId = 1; nextDepId = 1; }
+      RES = DEF_RES(); RESP = []; hRes = RES[0].id; groups = []; baselines = []; blShow = null; miles = []; mileSel = null; statusDay = null; stAuto = false; mdlTpl = ''; if (kind === 'example') { lines = seed(); deps = seedDeps(); } else { lines = []; deps = []; nextId = 1; nextDepId = 1; }
       selId = null; selDep = null; undoStack = []; lcol = new Set(); locHid = new Set(); gClosed = {}; gGroup = 'trade'; try { gSel.value = 'trade'; saveView(); } catch (e) { } gVisW = 26; gRowK = 'n'; gCols = COLDEFAULT.slice(); gColW = {}; gTxt = false; try { document.getElementById('rowSel').value = 'n'; } catch (e) { }
     }
     projId = null; projName = name; renderSub(); render(); suspend = false; baseline = ''; try { renderWelcome(); } catch (err) { }
