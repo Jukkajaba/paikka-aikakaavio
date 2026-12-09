@@ -18,7 +18,7 @@ const { chromium } = require('playwright');
   // oikea klikkaus valitulla rivillä C -> monivalintavalikko
   const bC = await box('C'); await p.mouse.click(bC.x, bC.y, { button: 'right' }); await p.waitForTimeout(300);
   const items = await p.evaluate(() => [...document.querySelectorAll('#ctxMenu [data-cx]')].map(x => x.dataset.cx).join());
-  ok(items === 'mi,mo,mg,md', 'monivalintavalikko: ' + items + ' ' + await p.evaluate(() => document.querySelector('#ctxMenu .ctx-h') && document.querySelector('#ctxMenu .ctx-h').textContent));
+  ok(items === 'mi,mo,mg,addtoggle,mrreset,md', 'monivalintavalikko: ' + items + ' ' + await p.evaluate(() => document.querySelector('#ctxMenu .ctx-h') && document.querySelector('#ctxMenu .ctx-h').textContent));
   ok(/3 riviä/.test(await p.evaluate(() => (document.querySelector('#ctxMenu .ctx-h') || {}).textContent || '')), 'maalaus valitsi 3 riviä');
   await p.click('[data-cx=mg]'); await p.waitForTimeout(400); await p.keyboard.type('Ryhmä'); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   let r = await rows(); ok(r === 'A:0,Ryhmä:0,B:1,C:1,D:1,E:0', 'ylätehtävä valituista: ' + r);
