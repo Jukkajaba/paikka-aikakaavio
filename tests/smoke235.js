@@ -20,6 +20,8 @@ const { chromium } = require('playwright');
   ok(/…$/.test(r.txt), 'pitkä teksti katkaistu: ' + r.txt);
   ok(/Perustus Oy, Työnjohtaja Pitkänimi Es, <b>X<\/b> & Y/.test(r.ttl), 'koko teksti vihjeenä (escapattu oikein): ' + r.ttl);
   ok(r.gap >= 18, 'väli taulukon ja aikajanan välillä ' + r.gap + ' px');
+  const sep = await p.evaluate(() => { const G = __aik().gGeo(); const ls = [...document.querySelectorAll('#gantt line.gsep, #ganttHead line.gsep, line.gsep')]; return { n: ls.length, xs: [...new Set(ls.map(l => +l.getAttribute('x1')))], left: G.LEFT }; });
+  ok(sep.n >= 2 && sep.xs.length === 1 && sep.xs[0] === sep.left - 12, 'rajaviiva otsikossa ja rivialueella, ' + (sep.left - sep.xs[0]) + ' px ennen aikajanan alkua: ' + JSON.stringify(sep));
   ok(errs.length === 0, 'ei virheitä ' + errs.join('|'));
   await b.close(); if (fail) process.exit(1); console.log('OK');
 })();
