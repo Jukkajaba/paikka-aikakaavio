@@ -271,6 +271,8 @@
   "nextDepId": 3,
   "drawTrade": "runko",
   "view": {
+   "cm": "trade",
+   "rf": [],
    "lcol": [],
    "hid": [],
    "gc": {},

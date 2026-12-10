@@ -84,6 +84,9 @@ h1 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -.01em; }
 .chip.fon { background: var(--band); color: var(--ink); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .fltpop { position: absolute; z-index: 70; top: calc(100% + 6px); left: 0; width: 320px; max-width: 86vw; background: var(--panel); border: 1px solid var(--grid2); border-radius: 10px; box-shadow: 0 8px 28px rgba(27,37,41,.2); padding: 10px; }
 .fltpop[hidden] { display: none; }
+.fltsec { font: 600 11px var(--sans); color: var(--muted, #5b6a70); margin: 10px 0 4px; text-transform: uppercase; letter-spacing: .04em; display: flex; justify-content: space-between; align-items: center; }
+.fsw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin: 0 6px 0 2px; flex: none; }
+.fltresp select { width: 100%; }
 .fltpop .txt { width: 100%; box-sizing: border-box; }
 .fltact { display: flex; gap: 6px; margin: 8px 0 6px; flex-wrap: wrap; }
 .fltlist { max-height: 320px; overflow: auto; border-top: 1px solid var(--grid); padding-top: 4px; }
@@ -340,7 +343,7 @@ body.ctrl-held #chart [data-role="depend"], body.ctrl-held #gantt [data-gr="gdep
       <span class="seg" role="group" aria-label="Näkymä"><button id="vFlow" type="button" class="chip" aria-pressed="true">Paikka-aika</button><button id="vGantt" type="button" class="chip" aria-pressed="false">Gantt</button><button id="vTakt" type="button" class="chip" aria-pressed="false" title="Tahtiaikataulu: sijainnit riveinä, tehtävät laatikoina">Tahti</button></span>
       <button id="grpBtn" type="button" class="chip" hidden aria-pressed="false" title="Sulje tai avaa kaikki ylätehtävät (esim. Runko yhtenä viivana)">Ylätehtävät</button>
       <label class="tgt" id="fCtl" title="Näytä sijainnit tiivistettynä: ylin taso = 1">Taso <select id="lvlSel"></select></label>
-      <span class="fltwrap" id="fltWrap"><button id="fltBtn" type="button" class="chip" aria-haspopup="true" aria-expanded="false" aria-controls="fltPop">Näytä: Kaikki ▾</button><div id="fltPop" class="fltpop" role="dialog" aria-label="Rajaa näkyvät sijainnit" hidden><input id="fltQ" class="txt" type="search" placeholder="Hae sijaintia…" aria-label="Hae sijaintia" autocomplete="off"><div class="fltact"><button id="fltOnly" type="button">Vain hakutulokset</button><button id="fltAll" type="button">Näytä kaikki</button></div><div id="fltList" class="fltlist"></div></div></span>
+      <span class="fltwrap" id="fltWrap"><button id="fltBtn" type="button" class="chip" aria-haspopup="true" aria-expanded="false" aria-controls="fltPop">Näytä: Kaikki ▾</button><div id="fltPop" class="fltpop" role="dialog" aria-label="Rajaa näkymää ja valitse värit" hidden><input id="fltQ" class="txt" type="search" placeholder="Hae sijaintia…" aria-label="Hae sijaintia" autocomplete="off"><div class="fltact"><button id="fltOnly" type="button">Vain hakutulokset</button><button id="fltAll" type="button">Näytä kaikki</button></div><div id="fltList" class="fltlist"></div><div id="fltResp" class="fltresp"></div></div></span>
       <span id="gCtl" hidden><label class="tgt">Ryhmittely <select id="gGroup"><option value="trade">Työlajin mukaan</option><option value="loc">Sijainnin mukaan</option></select></label></span>
       <button id="fitBtn" type="button" class="chip" aria-pressed="false" title="Sovita näkymä koko näytön kokoiseksi: leveä asettelu ja kaavion korkeus ikkunan mukaan">Sovita näyttöön</button>
       <button id="depToggle" type="button" class="chip" aria-pressed="true">Riippuvuudet</button>
@@ -721,6 +724,9 @@ const respOf = l => { // tehtävän voimassa olevat vastuut: oma lista, muuten t
   if (!l) return []; const t = TRADES.find(x => x.id === l.trade), src = Array.isArray(l.resp) ? l.resp : (t && Array.isArray(t.resp) ? t.resp : []);
   return src.map(respById).filter(Boolean);
 };
+let COLMODE = 'trade', RESPF = new Set(); // COLMODE: värit työlajin tai vastuun mukaan; RESPF: näytettävät vastuut (tyhjä = kaikki, '-' = ei vastuuta)
+const respShown = l => { if (!RESPF.size) return true; const r = respOf(l); return r.length ? r.some(x => RESPF.has(x.id)) : RESPF.has('-'); };
+const lineCol = l => { if (COLMODE !== 'resp') return colorOf(l.trade); const r = respOf(l)[0]; return r ? 'var(' + r.col + ')' : 'var(--grid2)'; };
 function respAdd(name, o) { // lisää vastuun, palauttaa sen (tai olemassa olevan samalla nimellä)
   const nm = String(name || '').trim().slice(0, 24); if (!nm) return null; const ex = RESP.find(r => r.name.toLowerCase() === nm.toLowerCase()); if (ex) return ex;
   o = o || {}; const r = { id: uid('V'), name: nm, col: o.col || PALETTE[RESP.length % PALETTE.length] }; if (o.avail > 0) r.avail = Math.round(o.avail); if (o.kind) r.kind = String(o.kind).slice(0, 12); RESP.push(r); return r;
@@ -1244,7 +1250,7 @@ const XLS = (() => {
     ];
   }
   const byId = id => lines.find(l => String(l.id) === String(id));
-  function respDel(id) { // poistaa vastuun ja siivoaa viittaukset tehtäviltä ja työlajeilta
+  function respDel(id) { RESPF.delete(id); // poistaa vastuun ja siivoaa viittaukset tehtäviltä ja työlajeilta
     RESP = RESP.filter(r => r.id !== id); const cl = a => Array.isArray(a) ? a.filter(x => x !== id) : a;
     lines.forEach(l => { if (Array.isArray(l.resp)) l.resp = cl(l.resp); }); TRADES.forEach(t => { if (Array.isArray(t.resp)) t.resp = cl(t.resp); });
   }
@@ -1320,7 +1326,7 @@ const XLS = (() => {
   const repOf = l => { const g = grpClosedOf(l); if (g) { const s = grpSummary(g), sg = grpSeg(s); return { ts: s.ts.map(x => ({ loc: x.loc, locId: x.locId, s: s.s, e: s.e })), segs: s.ts.map(() => sg), grp: g }; } return { ts: tasks(l), segs: segsOf(l), grp: null }; };
   const gvl = () => groups.filter(g => gClosed['K' + g.id] && !(g.parent && gChain(g.parent).some(a => gClosed['K' + a.id]))).map(grpSummary).filter(s => s.ts.length && (!G || !G.rm || s.ts.some(t => G.rm[t.loc] >= 0)) && gKidsOf(lines, s.g.id).some(l => !l.flat));
   const cpTxt = l => { if (!CPM) return ''; const sl = selLoc && String(selLoc.l) === String(l.id) ? selLoc.loc : null, ks = tasks(l).filter(t => sl == null || t.locId === sl); if (!ks.length) return ''; const f = Math.min.apply(null, ks.map(t => { const v = CPM.flt.get(cpKey(l.id, t.locId)); return v == null ? Infinity : v; })); if (!isFinite(f)) return ''; const c = f <= 1e-4; return '<p class="ok" style="margin:2px 0 6px;' + (c ? 'color:#E02424;font-weight:600' : '') + '">' + (c ? 'Kriittinen polku: pelivara 0 pv' : 'Pelivara ' + r1(f) + ' pv') + (sl == null ? ' (pienin viivan tehtävistä)' : '') + '</p>'; };
-  const vlines = () => (G && G.rm ? lines.filter(l => !l.flat && tasks(l).some(t => G.rm[t.loc] >= 0)) : lines.filter(l => !l.flat)).filter(l => !grpClosedOf(l));
+  const vlines = () => (G && G.rm ? lines.filter(l => !l.flat && tasks(l).some(t => G.rm[t.loc] >= 0)) : lines.filter(l => !l.flat)).filter(l => !grpClosedOf(l) && respShown(l));
   function nearestTask(P, maxD) {
     let best = null;
     vlines().forEach(l => {
@@ -1343,7 +1349,7 @@ const XLS = (() => {
     const old = svg.querySelector('#fhand'); if (old) old.remove();
     if (!fShift || fOver == null || !G) return;
     const l = byId(fOver); if (!l) return;
-    const col = colorOf(l.trade), x0 = G.LEFT, x1 = G.W - (G.RIGHT || 14); let h = '<g id="fhand">';
+    const col = lineCol(l), x0 = G.LEFT, x1 = G.W - (G.RIGHT || 14); let h = '<g id="fhand">';
     const sg = segsOf(l), ts = tasks(l);
     for (let i = 1; i < sg.length; i++) {
       if (!sg[i] || !sg[i - 1]) continue; // sijaintien väli: edellisen tehtävän loppu ja tämän tehtävän alku
@@ -1367,7 +1373,7 @@ const XLS = (() => {
     lvlSel.value = cur; document.getElementById('fCtl').hidden = false; lvlSel.disabled = lv.max <= 1 && !gx; renderFlt();
   }
   // rajaus: näytettävät sijainnit (locHid = piilotetut lehtisijainnit)
-  const FKEY = 'aik-rajaus-v1', fltBtn = document.getElementById('fltBtn'), fltPop = document.getElementById('fltPop'), fltQ = document.getElementById('fltQ'), fltList = document.getElementById('fltList');
+  const FKEY = 'aik-rajaus-v1', fltBtn = document.getElementById('fltBtn'), fltPop = document.getElementById('fltPop'), fltQ = document.getElementById('fltQ'), fltList = document.getElementById('fltList'), fltResp = document.getElementById('fltResp');
   const saveFlt = () => { try { scheduleSave(); } catch (e) { } }; // rajaus tallentuu projektin mukana
   // solmun lehtisijainnit (id:t) ja hakuosumat
   function fltInfo() {
@@ -1391,8 +1397,9 @@ const XLS = (() => {
   }
   function renderFlt() {
     const total = LOCS.length, vis = total - [...locHid].filter(id => LOCS.some(x => x.id === id)).length;
-    fltBtn.textContent = (locHid.size ? 'Näytä: ' + vis + ' / ' + total : 'Näytä: Kaikki') + ' ▾';
-    fltBtn.classList.toggle('fon', locHid.size > 0); fltBtn.disabled = total < 2;
+    const rfOn = RESPF.size > 0;
+    fltBtn.textContent = (locHid.size ? 'Näytä: ' + vis + ' / ' + total : rfOn ? 'Näytä: Vastuu' : 'Näytä: Kaikki') + (locHid.size && rfOn ? ' + vastuu' : '') + ' ▾';
+    fltBtn.classList.toggle('fon', locHid.size > 0 || rfOn); fltBtn.disabled = total < 2 && !RESP.length;
     fltBtn.title = locHid.size ? 'Rajaus on päällä: vain osa sijainneista näkyy' : 'Rajaa näkyvät sijainnit';
     if (fltPop.hidden) return;
     const info = fltInfo(), m = fltMatches(info);
@@ -1400,6 +1407,10 @@ const XLS = (() => {
       const nv = x.leaves.filter(id => !locHid.has(id)).length;
       return '<div class="flr" style="padding-left:' + (x.d * 14) + 'px"><label><input type="checkbox" data-fn="' + x.n.id + '" data-st="' + (nv === 0 ? 0 : nv === x.leaves.length ? 2 : 1) + '"><span title="' + esc(x.n.name) + '">' + esc(x.n.name) + '</span></label><button type="button" class="fonly" data-only="' + x.n.id + '">vain</button></div>';
     });
+    fltResp.innerHTML = '<div class="fltsec">Värit</div><div class="flr"><select id="fcMode" aria-label="Värit"><option value="trade"' + (COLMODE === 'trade' ? ' selected' : '') + '>Työlajin mukaan</option><option value="resp"' + (COLMODE === 'resp' ? ' selected' : '') + '>Vastuun mukaan</option></select></div>' +
+      '<div class="fltsec">Vastuu' + (RESPF.size ? ' <button type="button" id="fcAll" class="fonly">Näytä kaikki</button>' : '') + '</div>' +
+      (RESP.length ? RESP.map(r => '<div class="flr"><label><input type="checkbox" data-fr="' + r.id + '"' + (!RESPF.size || RESPF.has(r.id) ? ' checked' : '') + '><i class="fsw" style="background:var(' + r.col + ')"></i><span>' + esc(r.name) + '</span></label><button type="button" class="fonly" data-ronly="' + r.id + '">vain</button></div>').join('') +
+        '<div class="flr"><label><input type="checkbox" data-fr="-"' + (!RESPF.size || RESPF.has('-') ? ' checked' : '') + '><span>Ei vastuuta</span></label></div>' : '<div class="fltempty">Ei vastuita vielä.</div>');
     fltList.innerHTML = rows.length ? rows.join('') : '<div class="fltempty">Ei osumia.</div>';
     fltList.querySelectorAll('input[data-fn]').forEach(c => { const st = +c.dataset.st; c.checked = st === 2; c.indeterminate = st === 1; });
     document.getElementById('fltOnly').disabled = !m || !m.leafHit.size;
@@ -1413,6 +1424,13 @@ const XLS = (() => {
   document.addEventListener('pointerdown', e => { if (!fltPop.hidden && !e.target.closest('#fltWrap')) fltOpen(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !fltPop.hidden) { fltOpen(false); fltBtn.focus(); } });
   fltQ.addEventListener('input', renderFlt);
+  const rfSet = set => { RESPF = set; const all = RESP.map(r => r.id).concat('-'); if (all.every(x => RESPF.has(x))) RESPF = new Set(); saveFlt(); renderFlt(); render(); };
+  fltResp.addEventListener('change', e => {
+    const t = e.target;
+    if (t.id === 'fcMode') { COLMODE = t.value === 'resp' ? 'resp' : 'trade'; saveFlt(); renderFlt(); render(); return; }
+    if (t.dataset.fr != null) { const all = RESP.map(r => r.id).concat('-'), cur = RESPF.size ? new Set(RESPF) : new Set(all); if (t.checked) cur.add(t.dataset.fr); else cur.delete(t.dataset.fr); if (!cur.size) { toast('Vähintään yksi vastuu pitää jättää näkyviin'); renderFlt(); return; } rfSet(cur); }
+  });
+  fltResp.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'fcAll') rfSet(new Set()); else if (b.dataset.ronly) rfSet(new Set([b.dataset.ronly])); });
   fltQ.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('fltOnly').click(); } });
   document.getElementById('fltAll').addEventListener('click', () => { fltSet(new Set()); });
   document.getElementById('fltOnly').addEventListener('click', () => { const m = fltMatches(fltInfo()); if (!m || !m.leafHit.size) return; fltSet(new Set(LOCS.filter(x => !m.leafHit.has(x.id)).map(x => x.id))); });
@@ -1524,11 +1542,11 @@ const XLS = (() => {
     // viivakohtainen välimuisti: muuttumaton viiva käyttää edellisen piirron SVG-palaa (raahauksessa laskentaa vain raahatulle viivalle)
     const gkey = [W, LEFT, RIGHT, TOP, rowH, gOff, visD, dayW, L, hy, calVer, N_DAYS, VR ? VR.rows.map(r => r.name + r.n).join('|') : '', LOCS.map(x => x.id + ':' + x.name + ':' + x.share).join('|')].join(';'), ncache = new Map();
     vlines().forEach(l => {
-      const tt = trade(l.trade), lk = gkey + '#' + JSON.stringify(l) + '#' + (l.id === selId) + colorOf(l.trade) + (tt ? tt.name + tt.maxCrew : ''), hit = lcache.get(l.id);
+      const tt = trade(l.trade), lk = gkey + '#' + JSON.stringify(l) + '#' + (l.id === selId) + lineCol(l) + (tt ? tt.name + tt.maxCrew : ''), hit = lcache.get(l.id);
       if (hit && hit.k === lk) { p.push(hit.h); ncache.set(l.id, hit); return; }
       const q = [];
       {
-      const d = pathOf(l), col = colorOf(l.trade), sel = l.id === selId, e = ends(l), c = crewOf(l), t = trade(l.trade);
+      const d = pathOf(l), col = lineCol(l), sel = l.id === selId, e = ends(l), c = crewOf(l), t = trade(l.trade);
       const over = c > t.maxCrew;
       if (sel) q.push('<path d="' + d + '" fill="none" stroke="var(--ink)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity=".18"/>');
       q.push('<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"' + (over ? ' stroke-dasharray="1 6"' : '') + '/>');
@@ -1599,7 +1617,7 @@ const XLS = (() => {
     vlines().forEach(l => {
       const t = trade(l.trade), c = crewOf(l), over = c > t.maxCrew, sg = segsOf(l, true), lp = labelPoint(sg, l.lblT != null ? l.lblT : 0.5), len = Math.hypot(lp.dx, lp.dy) || 1;
       const nx = lp.dy / len, ny = -lp.dx / len, ang = Math.atan2(lp.dy, lp.dx) * 180 / Math.PI, tx = lp.x + nx * 9, ty = lp.y + ny * 9;
-      p.push('<text class="lbl" x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" text-anchor="middle" transform="rotate(' + ang.toFixed(1) + ' ' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ')" style="fill:' + colorOf(l.trade) + ';cursor:grab" data-role="lbl" data-id="' + l.id + '">' + esc(t.name) + (over ? ' ▲' : '') + '</text>');
+      p.push('<text class="lbl" x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" text-anchor="middle" transform="rotate(' + ang.toFixed(1) + ' ' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ')" style="fill:' + lineCol(l) + ';cursor:grab" data-role="lbl" data-id="' + l.id + '">' + esc(t.name) + (over ? ' ▲' : '') + '</text>');
     });
     gvl().forEach(s => {
       const sq = grpSeg(s); if (!sq) return; const sg = [sq];
@@ -1617,7 +1635,7 @@ const XLS = (() => {
       });
     }
     vlines().forEach(l => {
-      const sel = l.id === selId, e = ends(l), col = colorOf(l.trade);
+      const sel = l.id === selId, e = ends(l), col = lineCol(l);
       if (sel) {
         p.push('<circle cx="' + e.sx + '" cy="' + e.sy + '" r="6.5" fill="var(--panel)" stroke="' + col + '" stroke-width="2.5" data-role="hs" data-id="' + l.id + '"/>');
         p.push('<circle cx="' + e.ex + '" cy="' + e.ey + '" r="6.5" fill="' + col + '" stroke="var(--panel)" stroke-width="2" data-role="he" data-id="' + l.id + '"/>');
@@ -1937,6 +1955,7 @@ const XLS = (() => {
     c = { A: c, get leaf() { return leaf ? leaf.name : null; } }; gAncC.m.set(locId, c); return c;
   }
   function pushLineRows(rows, l, lvl, pg) {
+    if (!respShown(l)) return;
     let ts = tasks(l); const t = trade(l.trade), key = 'L' + l.id, closed = !!gClosed[key], mx = t.maxCrew;
     if (locHid.size) { if (l.flat) return; ts = ts.filter(x => !locHid.has(x.locId)); if (!ts.length) return; } // sijaintirajaus piilottaa myös sijainnittomat tehtävät
     if (l.flat) { rows.push({ g: false, flat: true, label: t.name, s: ts[0].s, e: lineEnd(l), crew: crewOf(l), max: mx, col: l.trade, line: l.id, locId: ts[0].locId, lvl: lvl, pg: pg, pct: actOf(l, ts[0]).pct, act: actOf(l, ts[0]) }); return; }
@@ -1977,7 +1996,7 @@ const XLS = (() => {
       ensureOrd(); itemsOf(null).forEach(x => { if (x.k === 'g') pushGroupRows(rows, x.o, 0, null); else pushLineRows(rows, x.o, 0, null); });
     } else {
       const by = LOCS.map(() => []);
-      lines.filter(l => !l.flat).forEach(l => tasks(l).forEach(x => { if (!locHid.has(x.locId)) by[x.loc].push({ l: l, x: x }); }));
+      lines.filter(l => !l.flat && respShown(l)).forEach(l => tasks(l).forEach(x => { if (!locHid.has(x.locId)) by[x.loc].push({ l: l, x: x }); }));
       const ltById = new Map(LT.map(n => [n.id, n])), anc = id => { const c = []; let q = ltById.get(id); q = q && q.par ? ltById.get(q.par) : null; while (q) { c.unshift(q); q = q.par ? ltById.get(q.par) : null; } return c; };
       const agg = new Map(); // yläsolmun yhteenveto lapsisijainneista
       LOCS.forEach((loc, i) => { const arr = by[i]; if (!arr.length) return; const s0 = Math.min.apply(null, arr.map(q => q.x.s)), e0 = Math.max.apply(null, arr.map(q => q.x.e)); anc(loc.id).forEach(n => { const o = agg.get(n.id); if (!o) agg.set(n.id, { s: s0, e: e0, crew: 0, ev: [], pe: [] }); else { o.s = Math.min(o.s, s0); o.e = Math.max(o.e, e0); } agg.get(n.id).ev.push.apply(agg.get(n.id).ev, arr.map(q => q.x)); agg.get(n.id).pe.push.apply(agg.get(n.id).pe, arr.map(q => ({ l: q.l, k: q.x }))); }); });
@@ -1996,7 +2015,7 @@ const XLS = (() => {
       });
     }
     if (gGroup === 'loc') {
-      const fl = lines.filter(l => l.flat);
+      const fl = lines.filter(l => l.flat && respShown(l));
       if (fl.length) {
         const key = 'Pnone', closed = !!gClosed[key], fts = fl.map(l => ({ l: l, x: tasks(l)[0] }));
         rows.push({ g: true, key: key, closed: closed, label: 'Ei sijaintia', s: Math.min.apply(null, fts.map(q => q.x.s)), e: Math.max.apply(null, fts.map(q => q.x.e)), crew: Math.max.apply(null, fts.map(q => q.x.crew)), col: null, locId: null });
@@ -2027,7 +2046,8 @@ const XLS = (() => {
     }
     const bw = pw - 2 * M, bh = ph - 2 * M, avail = bh - 12 - 6 - 9 - 4, pages = [];
     const used = []; lines.forEach(l => { const t = trade(l.trade); if (t && used.indexOf(t.id) < 0) used.push(t.id); });
-    const legend = '<div class="leg">' + used.map(id => '<span><i style="background:' + colorOf(id) + '"></i>' + esc(trade(id).name) + '</span>').join('') + (view === 'gantt' ? '' : (() => {
+    const usedR = []; if (COLMODE === 'resp') lines.forEach(l => { const r = respOf(l)[0]; if (r && usedR.indexOf(r) < 0) usedR.push(r); });
+    const legend = '<div class="leg">' + (COLMODE === 'resp' ? usedR.map(r => '<span><i style="background:var(' + r.col + ')"></i>' + esc(r.name) + '</span>').join('') : used.map(id => '<span><i style="background:' + colorOf(id) + '"></i>' + esc(trade(id).name) + '</span>').join('')) + (view === 'gantt' ? '' : (() => {
       const sw = (st, w, op) => '<svg width="22" height="8" viewBox="0 0 22 8" style="vertical-align:-1px;margin-right:3px"><line x1="1" y1="4" x2="21" y2="4" stroke="#1B2529" stroke-width="' + w + '" ' + st + ' stroke-linecap="round" opacity="' + op + '"/></svg>', x = [];
       if (curBl()) x.push('<span>' + sw('stroke-dasharray="1.5 4"', 2, .5) + 'Tavoite (baseline)</span>');
       if (stOn()) x.push('<span>' + sw('', 3, 1) + 'Toteuma</span>');
@@ -2201,7 +2221,7 @@ const XLS = (() => {
       cov.push('<text class="gt' + (r.g ? ' gg' : '') + (r.entry ? ' gnew' : '') + '" x="' + ind + '" y="' + (mid + 4) + '">' + esc(lab) + '<title>' + esc(r.label) + '</title></text>');
       const bsp = blRow(r), fsp = fcRow(r);
       if (!g.narrow && !r.empty) g.cols.map(k => gCell(r, k)).concat(stOn() ? [r.pct != null && r.pct > 0 ? String(Math.round(r.pct)) : ''] : []).concat(curBl() ? [bsp ? (r1(bestEndRow(r) - bsp.e) > 0 ? '+' : r1(bestEndRow(r) - bsp.e) < 0 ? '−' : '') + dd(Math.abs(bestEndRow(r) - bsp.e)) : ''] : []).concat(fcOn() ? [fsp ? (r1(fsp.e - r.e) > 0 ? '+' : r1(fsp.e - r.e) < 0 ? '−' : '') + dd(Math.abs(fsp.e - r.e)) : ''] : []).forEach((t, k) => cov.push('<text class="gc' + (k < g.cols.length && gEditable(r, g.cols[k]) ? ' gce' : '') + '" x="' + (g.colX[k] - g.cw[k] / (g.cols[k] === 'resp' ? 1 : 2) + (g.cols[k] === 'resp' ? 8 : 0)).toFixed(1) + '" y="' + (mid + 4) + '" text-anchor="' + (g.cols[k] === 'resp' ? 'start' : 'middle') + '"' + ((g.cols[k] === 'crew' && (over || agOver)) || (g.cols[k] === 'extra' && /h$/.test(t)) || ((k === g.blK || k === g.fcK) && String(t).charAt(0) === '+') ? ' style="fill:var(--warn);font-weight:700"' : (k === g.blK && String(t).charAt(0) === '−' ? ' style="fill:#2E9E6B;font-weight:700"' : '')) + '>' + (g.cols[k] === 'resp' ? esc(respFit(t, g.cw[k])) + (t ? '<title>' + esc(t) + '</title>' : '') : t) + (g.cols[k] === 'crew' && (over || agOver) ? '▲' : '') + '</text>'));
-      const x0 = X(r.s), x1 = XE(r.e), col = r.col ? colorOf(r.col) : 'var(--ink)', sel = gRowSel(r), by0 = stOn() ? 3.5 : 5, bh = stOn() ? 9 : rowH - 10;
+      const x0 = X(r.s), x1 = XE(r.e), col = r.col ? (r.line != null && byId(r.line) ? lineCol(byId(r.line)) : colorOf(r.col)) : 'var(--ink)', sel = gRowSel(r), by0 = stOn() ? 3.5 : 5, bh = stOn() ? 9 : rowH - 10;
       if (r.empty) { /* tyhjällä ryhmällä ei palkkia */ }
       else if (r.g) {
         p.push('<rect x="' + x0.toFixed(1) + '" y="' + (mid - 3) + '" width="' + Math.max(2, x1 - x0).toFixed(1) + '" height="6" fill="' + col + '" opacity="' + (r.col ? 1 : .75) + '"' + (r.line != null && !r.gk && CPM && CPM.lines.has(String(r.line)) ? ' stroke="#E02424" stroke-width="2"' : '') + '/>');
@@ -3232,7 +3252,7 @@ const XLS = (() => {
     const MSt = mileSvg(XC, 0, W, HEAD, H, (a, b) => [[yOf(a), yOf(b) + tkRowH]], HEAD); p.push(MSt.back);
     // laatikot: jokaiselle sijaintirivillä päällekkäiset laatikot jakavat korkeuden päällekkäisyyden ajan
     const byRow = new Map(), talls = []; let cnt = 0;
-    lines.forEach(l => { if (l.flat || grpClosedOf(l)) return; const ts0 = tasks(l); ts0.forEach(k => { if (k.loc == null || !LOCS[k.loc] || k.gi > 0) return; const a = w2cS(k.gn > 1 ? k.us : k.s), b = w2cE(k.gn > 1 ? k.ue : k.e); if (!(b > a)) return; cnt++; if (virt && (b < wc0 || a > wc1)) return; if (k.gn > 1) { const mem = ts0.filter(x => x.gk === k.gk), rr = mem.map(x => x.loc), rmin = Math.min.apply(null, rr), rmax = Math.max.apply(null, rr); if (virt && (rmax < wr0 || rmin > wr1)) return; talls.push({ l: l, k: k, a: a, b: b, mem: mem, rmin: rmin, rmax: rmax, tall: true }); return; } if (virt && (k.loc < wr0 || k.loc > wr1)) return; if (!byRow.has(k.loc)) byRow.set(k.loc, []); byRow.get(k.loc).push({ l: l, k: k, a: a, b: b }); }); });
+    lines.forEach(l => { if (l.flat || grpClosedOf(l) || !respShown(l)) return; const ts0 = tasks(l); ts0.forEach(k => { if (k.loc == null || !LOCS[k.loc] || k.gi > 0) return; const a = w2cS(k.gn > 1 ? k.us : k.s), b = w2cE(k.gn > 1 ? k.ue : k.e); if (!(b > a)) return; cnt++; if (virt && (b < wc0 || a > wc1)) return; if (k.gn > 1) { const mem = ts0.filter(x => x.gk === k.gk), rr = mem.map(x => x.loc), rmin = Math.min.apply(null, rr), rmax = Math.max.apply(null, rr); if (virt && (rmax < wr0 || rmin > wr1)) return; talls.push({ l: l, k: k, a: a, b: b, mem: mem, rmin: rmin, rmax: rmax, tall: true }); return; } if (virt && (k.loc < wr0 || k.loc > wr1)) return; if (!byRow.has(k.loc)) byRow.set(k.loc, []); byRow.get(k.loc).push({ l: l, k: k, a: a, b: b }); }); });
     const PADV = 4; tkHead = HEAD;
     const drawQ = (q, li) => {
         const sg = q.seg; if (!sg.length) return; let d = ''; sg.forEach((z, i) => { const xa = XC(z.a).toFixed(1), xb = XC(z.b).toFixed(1); d += (i ? 'L' : 'M') + xa + ' ' + z.y.toFixed(1) + 'L' + xb + ' ' + z.y.toFixed(1); });
@@ -3242,8 +3262,8 @@ const XLS = (() => {
         const sOn = stOn(), pc = sOn ? (q.tall ? q.mem.reduce((a, m) => a + actOf(q.l, m).pct * m.qty, 0) / Math.max(1e-9, q.k.gqty) : actOf(q.l, q.k).pct) : 0, ms = tkTr.has(q.l.id); let late = false;
         if (sOn && statusDay != null && pc < 100 && statusDay > q.k.s) late = pc < Math.min(100, (statusDay - q.k.s) / Math.max(1e-6, q.k.e - q.k.s) * 100) - 0.5;
         const crt = !!CPM && (q.tall ? q.mem.some(m => cpCrit(q.l.id, m.locId)) : cpCrit(q.l.id, q.k.locId)), tip2 = sOn ? tip + ' · valmis ' + Math.round(pc) + ' %' + (late ? ' · myöhässä' : '') : tip;
-        p.push('<path class="tkb" data-tl="' + q.l.id + '" data-tloc="' + li + '" d="' + d + '" fill="' + colorOf(q.l.trade) + '" fill-opacity="' + (sOn ? '.3' : '.9') + '" stroke="' + (late ? '#d62828' : ms ? '#1f6feb' : crt ? '#E02424' : 'var(--ink)') + '" stroke-opacity="' + (late || sel || ms || crt ? 1 : .6) + '" stroke-width="' + (late || sel || ms || crt ? 2.4 : 1.2) + '" stroke-linejoin="round"' + (ms ? ' stroke-dasharray="5 2"' : '') + '><title>' + esc(tip2) + '</title></path>');
-        if (sOn && pc > 0) { const cx0 = XC(q.a), cx1 = XC(q.b), cid = 'tkc' + q.l.id + '_' + li; p.push('<clipPath id="' + cid + '"><rect x="' + cx0.toFixed(1) + '" y="' + (q.tall ? yOf(q.rmin) : yOf(li)) + '" width="' + Math.max(0, (cx1 - cx0) * Math.min(100, pc) / 100).toFixed(1) + '" height="' + (q.tall ? (q.rmax - q.rmin + 1) * tkRowH : tkRowH) + '"/></clipPath><path class="tkf" d="' + d + '" clip-path="url(#' + cid + ')" fill="' + colorOf(q.l.trade) + '" fill-opacity=".92" pointer-events="none"/>'); }
+        p.push('<path class="tkb" data-tl="' + q.l.id + '" data-tloc="' + li + '" d="' + d + '" fill="' + lineCol(q.l) + '" fill-opacity="' + (sOn ? '.3' : '.9') + '" stroke="' + (late ? '#d62828' : ms ? '#1f6feb' : crt ? '#E02424' : 'var(--ink)') + '" stroke-opacity="' + (late || sel || ms || crt ? 1 : .6) + '" stroke-width="' + (late || sel || ms || crt ? 2.4 : 1.2) + '" stroke-linejoin="round"' + (ms ? ' stroke-dasharray="5 2"' : '') + '><title>' + esc(tip2) + '</title></path>');
+        if (sOn && pc > 0) { const cx0 = XC(q.a), cx1 = XC(q.b), cid = 'tkc' + q.l.id + '_' + li; p.push('<clipPath id="' + cid + '"><rect x="' + cx0.toFixed(1) + '" y="' + (q.tall ? yOf(q.rmin) : yOf(li)) + '" width="' + Math.max(0, (cx1 - cx0) * Math.min(100, pc) / 100).toFixed(1) + '" height="' + (q.tall ? (q.rmax - q.rmin + 1) * tkRowH : tkRowH) + '"/></clipPath><path class="tkf" d="' + d + '" clip-path="url(#' + cid + ')" fill="' + lineCol(q.l) + '" fill-opacity=".92" pointer-events="none"/>'); }
         let knob = ''; if (sOn && (ms || (selLoc && selLoc.l === q.l.id && selLoc.loc === q.k.locId))) { const kx0 = XC(q.a), kx1 = XC(q.b); knob = ('<circle class="tkp" data-tl="' + q.l.id + '" data-tloc="' + li + '" data-x0="' + kx0.toFixed(1) + '" data-x1="' + kx1.toFixed(1) + '" cx="' + (kx0 + (kx1 - kx0) * pc / 100).toFixed(1) + '" cy="' + sg[0].y.toFixed(1) + '" r="5.5" fill="#fff" stroke="var(--ink)" stroke-width="1.6" style="cursor:ew-resize"><title>Vedä: valmiusaste (25 % välein, Shift: 5 %)</title></circle>'); }
         { const z0 = sg[0], z1 = sg[sg.length - 1], hw = Math.min(6, Math.max(3, ((z1.b - z0.a) * dayW) / 3)); const hd = 'data-tl="' + q.l.id + '" data-tloc="' + li + '"';
           p.push('<rect class="tkh" ' + hd + ' data-tm="hs" x="' + (XC(z0.a) - 1).toFixed(1) + '" y="' + z0.y.toFixed(1) + '" width="' + hw + '" height="' + z0.h.toFixed(1) + '" fill="transparent"/>');
@@ -3640,7 +3660,7 @@ const XLS = (() => {
     th += '<div class="deps"><div class="lab2">Riippuvuudet</div>' + (myDeps.length ? myDeps.map(lagRow).join('') : '<p class="ok" style="margin:4px 0 0">Ei riippuvuuksia. Luo: pidä Ctrl pohjassa ja vedä tehtävältä toiselle.</p>') + '</div>';
     if (l.flat) {
       panel.innerHTML =
-        '<div class="ph"><span class="dot" style="background:' + colorOf(l.trade) + '"></span><h2>' + esc(t.name) + '</h2></div>' +
+        '<div class="ph"><span class="dot" style="background:' + lineCol(l) + '"></span><h2>' + esc(t.name) + '</h2></div>' +
         '<div class="row"><label for="f-tname">Nimi</label><input id="f-tname" class="txt" style="max-width:170px" type="text" maxlength="40" value="' + esc(t.name) + '" data-field="tr-name" data-id="' + t.id + '"></div>' +
         '<p class="meta">Tehtävä ilman sijaintia<br>' + fmt(l.start) + ' – ' + fmtE(en) + ' (vk ' + wkShow(l.start) + '–' + wkShow(en - 1) + ')</p>' +
         '<p class="ok hlp" style="margin:0 0 6px">Ilman sijaintia tehtävä näkyy vain Ganttissa. Valitsemalla sijainnin (alku ja loppu) tehtävä tulee myös paikka-aikakaavioon. Kesto, työryhmä, määrä ja työsaavutus vaikuttavat toisiinsa: kun muutat kestoa, työryhmä muuttuu. Kun muutat määrää tai työsaavutusta, työryhmä pysyy ja kesto muuttuu. Lukitse kesto (takaraja), niin työryhmä muuttuu.</p>' +
@@ -3655,7 +3675,7 @@ const XLS = (() => {
       return;
     }
     panel.innerHTML =
-      '<div class="ph"><span class="dot" style="background:' + colorOf(l.trade) + '"></span><h2>' + esc(t.name) + '</h2></div>' +
+      '<div class="ph"><span class="dot" style="background:' + lineCol(l) + '"></span><h2>' + esc(t.name) + '</h2></div>' +
       '<div class="row"><label for="f-tname" title="Nimi muuttuu kaikilla tämän työlajin viivoilla">Työlajin nimi</label><input id="f-tname" class="txt" style="max-width:170px" type="text" maxlength="24" value="' + esc(t.name) + '" data-field="tr-name" data-id="' + t.id + '"></div>' +
       '<p class="meta">' + esc(LOCS[ts[0].loc].name) + ' → ' + esc(LOCS[ts[ts.length - 1].loc].name) + '<br>' + fmt(l.start) + ' – ' + fmtE(en) + ' (vk ' + wkShow(l.start) + '–' + wkShow(en - 1) + ')</p>' + selTxt + cpTxt(l) +
       '<p class="ok hlp" style="margin:0 0 6px">Viivan ajoitus ja koko: kokonaiskesto, aika sijainnissa, viive sijaintien välillä, työryhmä ja määrä vaikuttavat toisiinsa. Kun muutat kestoa, työryhmä muuttuu. Kun muutat määrää tai työsaavutusta, työryhmä pysyy ja kesto muuttuu. Kestolukko (takaraja) pitää keston paikallaan, ja silloin työryhmä muuttuu. Tehtävät-osiossa voi muuttaa yksittäisen sijainnin kestoa ja viivettä. Työlajin nimi, yksikkö ja työsaavutus koskevat koko työlajia.</p>' +
@@ -3677,7 +3697,7 @@ const XLS = (() => {
     const vc = vCols(), gt = 'grid-template-columns:minmax(90px,1fr)' + vc.map(k => ' ' + colW(k) + 'px').join('');
     listCard.innerHTML = '<h2>Viivat</h2>' + (lines.length ? '<div class="ltab"><div class="lrow lhead" style="' + gt + '"><span></span>' + vc.map(k => '<button type="button" class="lch" data-lcm="1" title="Valitse sarakkeet">' + COLDEF[k].l + ' ▾</button>').join('') + '</div>' + lines.map(l => {
       const row = lineRow(l);
-      return '<div class="lrow' + (l.id === selId ? ' cur' : '') + '" style="' + gt + '"><button type="button" class="item" data-act="select" data-id="' + l.id + '"' + (l.id === selId ? ' aria-current="true"' : '') + '><span class="dot" style="background:' + colorOf(l.trade) + '"></span><span class="grow">' + esc(trade(l.trade).name) + '</span></button>' +
+      return '<div class="lrow' + (l.id === selId ? ' cur' : '') + '" style="' + gt + '"><button type="button" class="item" data-act="select" data-id="' + l.id + '"' + (l.id === selId ? ' aria-current="true"' : '') + '><span class="dot" style="background:' + lineCol(l) + '"></span><span class="grow">' + esc(trade(l.trade).name) + '</span></button>' +
         vc.map(k => gEditable(row, k) ? '<input class="lcell" type="text" data-lcell="' + k + '" data-id="' + l.id + '" value="' + esc(gCell(row, k)) + '" aria-label="' + COLDEF[k].l + ', ' + esc(trade(l.trade).name) + '">' : '<span class="lcell ro">' + esc(gCell(row, k)) + '</span>').join('') + '</div>';
     }).join('') + '</div>' : '<p class="empty">Ei viivoja.</p>');
   }
@@ -4489,7 +4509,7 @@ const XLS = (() => {
   stage.addEventListener('pointerup', endPn); stage.addEventListener('pointercancel', endPn);
 
   // ---------- tallennus (db: projects/<id>), vienti ja tuonti ----------
-  const stateObj = () => ({ v: SCHEMA(), lines: lines, groups: groups, baselines: baselines, blShow: blShow, miles: miles, statusDay: statusDay, stAuto: stAuto, mdlTpl: mdlTpl, deps: deps, locs: LOCS, lt: LT, trades: TRADES, target: target, weeks: N_WEEKS, nextId: nextId, nextDepId: nextDepId, drawTrade: drawTrade, view: { lcol: [...lcol], hid: [...locHid], gc: gClosed, zv: gVisW, rh: gRowK, cols: gCols, cw: gColW, tx: gTxt }, imp: impSaved, res: RES, resp: RESP, cal: CAL, snap: SNAPK });
+  const stateObj = () => ({ v: SCHEMA(), lines: lines, groups: groups, baselines: baselines, blShow: blShow, miles: miles, statusDay: statusDay, stAuto: stAuto, mdlTpl: mdlTpl, deps: deps, locs: LOCS, lt: LT, trades: TRADES, target: target, weeks: N_WEEKS, nextId: nextId, nextDepId: nextDepId, drawTrade: drawTrade, view: { cm: COLMODE, rf: [...RESPF], lcol: [...lcol], hid: [...locHid], gc: gClosed, zv: gVisW, rh: gRowK, cols: gCols, cw: gColW, tx: gTxt }, imp: impSaved, res: RES, resp: RESP, cal: CAL, snap: SNAPK });
   const stateJson = () => JSON.stringify({ n: projName, s: stateObj() });
   const newPid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const hhmm = d => d.toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit' });
@@ -4531,7 +4551,7 @@ const XLS = (() => {
     selId = null; selDep = null; undoStack = [];
     RES = Array.isArray(st.res) && st.res.length && st.res.every(r => r && r.id && r.name) ? st.res.map(r => ({ id: String(r.id), name: String(r.name).slice(0, 24), unit: String(r.unit || 'kpl').slice(0, 6), avail: r.avail > 0 ? +r.avail : undefined })) : DEF_RES(); if (!RES.some(r => r.id === hRes)) hRes = RES[0].id;
     RESP = Array.isArray(st.resp) ? st.resp.filter(r => r && r.id && r.name).map(r => { const o = { id: String(r.id), name: String(r.name).slice(0, 24), col: PALETTE.indexOf(r.col) >= 0 ? r.col : PALETTE[0] }; if (r.avail > 0) o.avail = Math.round(+r.avail); if (r.kind) o.kind = String(r.kind).slice(0, 12); return o; }) : [];
-    { const ok = a => Array.isArray(a) ? a.filter(x => RESP.some(r => r.id === x)) : undefined; lines.forEach(l => { const v = ok(l.resp); if (v) l.resp = v; else delete l.resp; }); TRADES.forEach(t => { const v = ok(t.resp); if (v) t.resp = v; else delete t.resp; }); }
+    { const ok = a => Array.isArray(a) ? a.filter(x => RESP.some(r => r.id === x)) : undefined; lines.forEach(l => { const v = ok(l.resp); if (v) l.resp = v; else delete l.resp; }); TRADES.forEach(t => { const v = ok(t.resp); if (v) t.resp = v; else delete t.resp; }); COLMODE = (st.view || {}).cm === 'resp' ? 'resp' : 'trade'; RESPF = new Set((Array.isArray((st.view || {}).rf) ? st.view.rf : []).filter(x => x === '-' || RESP.some(r => r.id === x))); }
     _uid = Math.max(_uid, maxNum(RESP));
     syncWeeks(); try { impLoad(st.imp); } catch (err) { }
   }
@@ -4539,7 +4559,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '320'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '321'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
@@ -4710,7 +4730,7 @@ const XLS = (() => {
     else {
       setCal(Object.assign(CAL_DEF(), { hol: true })); if (kind === 'blank') { LT = []; syncLocs(); TRADES = []; drawTrade = null; } else { LT = ltFrom({ locs: defaultLocs() }); syncLocs(); TRADES = defaultTrades(); drawTrade = 'levytys'; } target = 16; setWeeks(26); syncWeeks(); needRoom = true;
       RES = DEF_RES(); RESP = []; hRes = RES[0].id; groups = []; baselines = []; blShow = null; miles = []; mileSel = null; statusDay = null; stAuto = false; mdlTpl = ''; if (kind === 'example') { lines = seed(); deps = seedDeps(); } else { lines = []; deps = []; nextId = 1; nextDepId = 1; }
-      selId = null; selDep = null; undoStack = []; lcol = new Set(); locHid = new Set(); gClosed = {}; gGroup = 'trade'; try { gSel.value = 'trade'; saveView(); } catch (e) { } gVisW = 26; gRowK = 'n'; gCols = COLDEFAULT.slice(); gColW = {}; gTxt = false; try { document.getElementById('rowSel').value = 'n'; } catch (e) { }
+      selId = null; selDep = null; undoStack = []; lcol = new Set(); locHid = new Set(); COLMODE = 'trade'; RESPF = new Set(); gClosed = {}; gGroup = 'trade'; try { gSel.value = 'trade'; saveView(); } catch (e) { } gVisW = 26; gRowK = 'n'; gCols = COLDEFAULT.slice(); gColW = {}; gTxt = false; try { document.getElementById('rowSel').value = 'n'; } catch (e) { }
     }
     projId = null; projName = name; renderSub(); render(); suspend = false; baseline = ''; try { renderWelcome(); } catch (err) { }
     await saveNow(); renderProj();
