@@ -2652,8 +2652,9 @@ const XLS = (() => {
   const resCard = document.getElementById('resCard'); let resSig = '';
   function respTradeRows(t) { // työlajin oletusvastuut (perivät kaikki työlajin tehtävät, ellei tehtävällä ole omia)
     const cur = (Array.isArray(t.resp) ? t.resp : []).map(respById).filter(Boolean), free = RESP.filter(r => !cur.some(c => c.id === r.id));
+    const own = lines.filter(l => l.trade === t.id && Array.isArray(l.resp)).map(l => '<div class="trow"><span class="lab" title="Tehtävällä on oma vastuu, joka ohittaa oletuksen">Oma vastuu</span>' + (l.resp.map(respById).filter(Boolean).map(r => '<span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(' + esc(r.col) + ');margin:0 4px 0 0"></span>' + esc(r.name)).join(', ') || '<i>ei ketään</i>') + ' <button type="button" data-ract="vlreset" data-lid="' + l.id + '" title="Palauta työlajin oletus" aria-label="Palauta oletusvastuu">↺</button></div>').join('');
     return cur.map(r => '<div class="trow"><span class="lab">Vastuu</span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(' + esc(r.col) + ');margin-right:4px"></span>' + esc(r.name) + ' <button type="button" data-ract="vxdel" data-tm="' + esc(t.id) + '" data-vid="' + esc(r.id) + '" aria-label="Poista oletusvastuu">✕</button></div>').join('') +
-      (free.length ? '<div class="trow"><select data-vtadd="' + esc(t.id) + '" aria-label="Työlajin oletusvastuu"><option value="">+ Oletusvastuu…</option>' + free.map(r => '<option value="' + esc(r.id) + '">' + esc(r.name) + '</option>').join('') + '</select></div>' : '');
+      (free.length ? '<div class="trow"><select data-vtadd="' + esc(t.id) + '" aria-label="Työlajin oletusvastuu"><option value="">+ Oletusvastuu…</option>' + free.map(r => '<option value="' + esc(r.id) + '">' + esc(r.name) + '</option>').join('') + '</select></div>' : '') + own;
   }
   function renderResPanel(force) {
     if (!vis.res || !resCard) return;
@@ -2688,6 +2689,7 @@ const XLS = (() => {
     if (a === 'vadd') { const nm = (resCard.querySelector('#rv-new').value || '').trim(); if (!nm || RESP.some(r => r.name.toLowerCase() === nm.toLowerCase())) return; pushUndo(snapshot()); respAdd(nm); render(); return; }
     if (a === 'vdel') { if (!respById(b.dataset.vid)) return; pushUndo(snapshot()); respDel(b.dataset.vid); render(); return; }
     if (a === 'vcol') { const r = respById(b.dataset.vid); if (!r) return; pushUndo(snapshot()); r.col = PALETTE[(PALETTE.indexOf(r.col) + 1) % PALETTE.length]; render(); return; }
+    if (a === 'vlreset') { const l = byId(+b.dataset.lid) || byId(b.dataset.lid); if (!l) return; pushUndo(snapshot()); delete l.resp; render(); return; }
     if (a === 'vxdel') { const t = trade(b.dataset.tm); if (!t || !Array.isArray(t.resp)) return; pushUndo(snapshot()); t.resp = t.resp.filter(x => x !== b.dataset.vid); if (!t.resp.length) delete t.resp; render(); return; }
     if (a === 'xdel') { const t = trade(b.dataset.tm); if (!t) return; const main = resIdOf(t); pushUndo(snapshot()); const ex = (t.extra || []).filter(x => x.res !== main); ex.splice(+b.dataset.xi, 1); t.extra = ex; if (!ex.length) delete t.extra; render(); }
   });
@@ -4559,7 +4561,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '321'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '322'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
