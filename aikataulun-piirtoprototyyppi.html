@@ -264,6 +264,8 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .lhead { position: sticky; top: -12px; background: var(--panel); z-index: 1; padding-bottom: 2px; }
 .lch { background: none; border: 0; padding: 2px 0; font: 11px var(--mono); color: var(--muted); text-align: right; cursor: pointer; }
 .lcell { font: 12px var(--mono); text-align: right; padding: 3px 5px; min-width: 0; width: 100%; box-sizing: border-box; border: 1px solid var(--grid2); border-radius: 4px; background: var(--panel); color: var(--ink); }
+.lbtn { font: 12px var(--sans); text-align: left; padding: 3px 5px; min-width: 0; width: 100%; box-sizing: border-box; border: 1px solid var(--grid2); border-radius: 4px; background: var(--panel); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.rpick label { display: flex; align-items: center; gap: 4px; padding: 3px 4px; white-space: nowrap; }
 .lcell.ro { border-color: transparent; color: var(--muted); }
 #gantt [data-gr] { pointer-events: all; }
 #gantt [data-gr="gmove"] { cursor: grab; }
@@ -2436,9 +2438,23 @@ const XLS = (() => {
   });
   // solun muokkaus: tekstikenttä solun päällä (Enter tai poistuminen tallentaa, Esc peruu)
   let cellEd = null;
-  function closeEd() { if (cellEd) { const e = cellEd; cellEd = null; e.el.remove(); } }
+  function closeEd() { if (cellEd) { const e = cellEd; cellEd = null; if (e.off) e.off(); e.el.remove(); } }
+  // Vastuu-solu: valintalista (ei vapaata kirjoitusta) – vain olemassa olevia vastuita; uudet luodaan Resurssit-paneelissa tai hiiren oikean napin valikossa
+  function openRespPick(r, pos) {
+    closeEd(); const l0 = byId(r.line); if (!l0) return;
+    const box = document.createElement('div'); box.className = 'gcm rpick'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Vastuu');
+    const fill = () => { const cur = new Set(respOf(l0).map(x => x.id)); box.innerHTML = '<div class="lab2">Vastuu</div>' + (RESP.length ? RESP.map(x => '<label><input type="checkbox" data-rp="' + esc(x.id) + '"' + (cur.has(x.id) ? ' checked' : '') + '><i class="fsw" style="background:var(' + esc(x.col) + ')"></i>' + esc(x.name) + '</label>').join('') : '<div class="fltempty">Ei vastuita. Lisää ne Resurssit-paneelissa.</div>'); };
+    fill(); document.body.appendChild(box);
+    box.style.cssText = 'display:block;position:fixed;z-index:90;left:' + Math.round(Math.min(pos.left, window.innerWidth - 230)) + 'px;top:' + Math.round(Math.min(pos.bottom + 2, window.innerHeight - 40 - Math.min(RESP.length, 8) * 26)) + 'px;max-height:60vh;overflow:auto';
+    const st = { el: box, i: -1, key: 'resp' }; cellEd = st; box.blur = () => { if (cellEd === st) closeEd(); };
+    const out = e => { if (!box.contains(e.target)) { closeEd(); } }, esc2 = e => { if (e.key === 'Escape') closeEd(); };
+    setTimeout(() => document.addEventListener('pointerdown', out, true), 0); document.addEventListener('keydown', esc2, true);
+    st.off = () => { document.removeEventListener('pointerdown', out, true); document.removeEventListener('keydown', esc2, true); };
+    box.addEventListener('change', e => { const c = e.target.closest('[data-rp]'); if (!c) return; const ids = RESP.filter(x => { const cb = box.querySelector('[data-rp="' + x.id + '"]'); return cb && cb.checked; }).map(x => x.name).join(', '); gApplyRow(r, 'resp', ids); render(); if (cellEd === st && box.isConnected) fill(); else { closeEd(); openRespPick(r, pos); } });
+  }
   function openCellEdit(i, ci) {
     closeEd(); const r = gRows[i], key = gGeo.cols[ci], rowEl = gSvg.querySelector('rect[data-gi="' + i + '"]'); if (!r || !rowEl) return;
+    if (key === 'resp') { const q = rowEl.getBoundingClientRect(); openRespPick(r, { left: q.left + gGeo.colX[ci] - colW(key), bottom: q.bottom }); return; }
     const rb = rowEl.getBoundingClientRect(), wb = gWrap.getBoundingClientRect(), w = colW(key), inp = document.createElement('input');
     inp.type = 'text'; inp.className = 'gced'; inp.value = gCell(r, key); inp.setAttribute('aria-label', COLDEF[key].l);
     inp.style.cssText = 'left:' + Math.round(rb.left - wb.left + gGeo.colX[ci] - w + 1) + 'px;top:' + Math.round(rb.top - wb.top + 1) + 'px;width:' + (w - 2) + 'px;height:' + (gGeo.rowH - 2) + 'px';
@@ -2483,6 +2499,7 @@ const XLS = (() => {
   function gcmOpen(g) { gcmRender(); const hb = g.getBoundingClientRect(); gcm.style.left = Math.round(Math.max(4, Math.min(hb.left, window.innerWidth - 176))) + 'px'; gcm.style.top = Math.round(hb.bottom + 2) + 'px'; gcm.hidden = false; }
   listCard.addEventListener('click', e => { const it = e.target.closest ? e.target.closest('[data-act="select"]') : null; if (it && !vis.panel) setTimeout(() => setVis('panel', true), 0); // tehtävän valinta Työvaiheet-paneelista avaa Tehtävä-paneelin
     const g = e.target.closest ? e.target.closest('[data-lcm]') : null; if (g) { if (!gcm.hidden) gcm.hidden = true; else gcmOpen(g); } });
+  listCard.addEventListener('click', e => { const b = e.target.closest ? e.target.closest('[data-lresp]') : null; if (!b) return; const l = byId(+b.dataset.lresp) || byId(b.dataset.lresp); if (!l) return; const q = b.getBoundingClientRect(); openRespPick(lineRow(l), { left: q.left, bottom: q.bottom }); });
   listCard.addEventListener('keydown', e => { if (e.target.classList && e.target.classList.contains('lcell')) { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } else if (e.key === 'Escape') { e.target.value = e.target.defaultValue; e.target.blur(); } } });
   listCard.addEventListener('change', e => {
     const el = e.target; if (!el.classList || !el.classList.contains('lcell')) return;
@@ -3700,7 +3717,7 @@ const XLS = (() => {
     listCard.innerHTML = '<h2>Viivat</h2>' + (lines.length ? '<div class="ltab"><div class="lrow lhead" style="' + gt + '"><span></span>' + vc.map(k => '<button type="button" class="lch" data-lcm="1" title="Valitse sarakkeet">' + COLDEF[k].l + ' ▾</button>').join('') + '</div>' + lines.map(l => {
       const row = lineRow(l);
       return '<div class="lrow' + (l.id === selId ? ' cur' : '') + '" style="' + gt + '"><button type="button" class="item" data-act="select" data-id="' + l.id + '"' + (l.id === selId ? ' aria-current="true"' : '') + '><span class="dot" style="background:' + lineCol(l) + '"></span><span class="grow">' + esc(trade(l.trade).name) + '</span></button>' +
-        vc.map(k => gEditable(row, k) ? '<input class="lcell" type="text" data-lcell="' + k + '" data-id="' + l.id + '" value="' + esc(gCell(row, k)) + '" aria-label="' + COLDEF[k].l + ', ' + esc(trade(l.trade).name) + '">' : '<span class="lcell ro">' + esc(gCell(row, k)) + '</span>').join('') + '</div>';
+        vc.map(k => gEditable(row, k) && k === 'resp' ? '<button type="button" class="lbtn" data-lresp="' + l.id + '" title="' + esc(gCell(row, k)) + '" aria-label="Vastuu, ' + esc(trade(l.trade).name) + '">' + esc(gCell(row, k) || '–') + '</button>' : gEditable(row, k) ? '<input class="lcell" type="text" data-lcell="' + k + '" data-id="' + l.id + '" value="' + esc(gCell(row, k)) + '" aria-label="' + COLDEF[k].l + ', ' + esc(trade(l.trade).name) + '">' : '<span class="lcell ro">' + esc(gCell(row, k)) + '</span>').join('') + '</div>';
     }).join('') + '</div>' : '<p class="empty">Ei viivoja.</p>');
   }
   function renderNotes(vio, dvio) {
@@ -4561,7 +4578,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '322'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '323'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä

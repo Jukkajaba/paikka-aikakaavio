@@ -1,0 +1,34 @@
+// Vastuu-solu: valintalista (ei vapaata kirjoitusta) Ganttissa ja Työvaiheet-listassa
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1500, height: 900 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + process.cwd() + '/aikataulun-piirtoprototyyppi.html'); await p.waitForSelector('#chart path'); await p.waitForTimeout(500);
+  let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); } else console.log('ok  ', m); };
+  const ids = await p.evaluate(() => { const A = __aik(), x = A.respAdd('Alfa Oy'), y = A.respAdd('Beta Oy'); return { x: x.id, y: y.id, l: A.lines[0].id }; });
+  await p.click('#vGantt'); await p.waitForTimeout(500);
+  await p.locator('[data-gcm]').first().click(); await p.waitForTimeout(200);
+  await p.locator('.gcm input[data-gcol=resp]').click(); await p.waitForTimeout(400); await p.mouse.click(700, 850); await p.waitForTimeout(300);
+  const gi = await p.evaluate(() => { const R = __aik().gRows; for (let i = 0; i < 4; i++) if (R[i] && R[i].line != null && !R[i].gk) return i; return -1; });
+  console.log('rivi', gi);
+  const pos = await p.evaluate(gi => { const G = __aik().gGeo(), k = G.cols.indexOf('resp'), r = document.querySelector('rect[data-gi="' + gi + '"]').getBoundingClientRect(), sv = document.querySelector('#gantt').getBoundingClientRect(); return { x: sv.left + G.colX[k] - G.cw[k] / 2, y: r.top + r.height / 2 }; }, gi);
+  const rowLine = await p.evaluate(gi => __aik().gRows[gi].line, gi);
+  await p.mouse.click(pos.x, pos.y); await p.waitForTimeout(300);
+  ok(await p.locator('.rpick [data-rp]').count() === 2 && await p.locator('input.gced').count() === 0, 'solu avaa valintalistan, ei tekstikenttää');
+  await p.locator('.rpick [data-rp="' + ids.y + '"]').check(); await p.waitForTimeout(300);
+  let v = await p.evaluate(rl => __aik().lines.find(l => String(l.id) === String(rl)).resp, rowLine);
+  ok(JSON.stringify(v) === JSON.stringify([ids.y]), 'valinta tallentuu: ' + JSON.stringify(v));
+  await p.locator('.rpick [data-rp="' + ids.x + '"]').check(); await p.waitForTimeout(300);
+  v = await p.evaluate(rl => __aik().lines.find(l => String(l.id) === String(rl)).resp, rowLine);
+  ok(v.length === 2, 'useampi vastuu: ' + JSON.stringify(v));
+  await p.locator('.rpick [data-rp="' + ids.y + '"]').uncheck(); await p.waitForTimeout(300);
+  v = await p.evaluate(rl => __aik().lines.find(l => String(l.id) === String(rl)).resp, rowLine);
+  ok(JSON.stringify(v) === JSON.stringify([ids.x]), 'poisto: ' + JSON.stringify(v));
+  ok(await p.evaluate(() => __aik().respF().length) === 2, 'uusia vastuita ei luotu');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  ok(await p.locator('.rpick').count() === 0, 'Esc sulkee');
+  await p.evaluate(() => { const b = document.getElementById('listBtn') || [...document.querySelectorAll('button')].find(x => /Työvaiheet/.test(x.textContent)); if (b) b.click(); }); await p.waitForTimeout(500);
+  const nb = await p.locator('[data-lresp]').count();
+  if (nb) { await p.locator('[data-lresp]').first().click(); await p.waitForTimeout(300); ok(await p.locator('.rpick [data-rp]').count() === 2, 'Työvaiheet-listan vastuupainike avaa valintalistan'); await p.keyboard.press('Escape'); } else console.log('(lista ei auki, ohitettu)');
+  ok(errs.length === 0, 'ei virheitä ' + errs.join('|'));
+  await b.close(); if (fail) process.exit(1); console.log('OK');
+})();
