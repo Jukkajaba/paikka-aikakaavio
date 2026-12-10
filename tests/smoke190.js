@@ -106,6 +106,29 @@ const stub = () => {
   const pcts = await A(() => { const a = __aik(), l = a.lines.find(q => a.trade(q.trade).name === 'Väliseinärunko'); return a.tasks(l).map(t => (l.ov[t.locId] || {}).pct).slice(0, 2).join(); });
   ok(pcts === '100,50', '12. toteuma kirjattu: ' + pcts);
 
+  // 12b. Vastuu: luonti, valinta Gantt-solusta, väritys ja suodatus vastuun mukaan, ylikuormavaroitus
+  const closed = []; for (const k of ['st', 'bl']) { if (await p.locator('.fp[data-p=' + k + ']:visible').count()) await p.click('[data-ptog=' + k + ']'); } await p.waitForTimeout(200);
+  const vr = await A(() => { const a = __aik(), x = a.respAdd('Alfa Oy'), y = a.respAdd('Beta Oy'); return { x: x.id, y: y.id, xc: x.col, yc: y.col }; });
+  await p.click('#vGantt'); await p.waitForTimeout(500);
+  await p.locator('[data-gcm]').first().click(); await p.waitForTimeout(200); await p.locator('.gcm input[data-gcol=resp]').click(); await p.waitForTimeout(400); await p.mouse.click(700, 960); await p.waitForTimeout(300);
+  const gi = await A(() => { const R = __aik().gRows; for (let i = 0; i < 4; i++) if (R[i] && R[i].line != null && R[i].g) return i; return -1; });
+  const cell = await A(gi => { const G = __aik().gGeo(), k = G.cols.indexOf('resp'), r = document.querySelector('rect[data-gi="' + gi + '"]').getBoundingClientRect(), sv = document.querySelector('#gantt').getBoundingClientRect(); return { x: sv.left + G.colX[k] - G.cw[k] / 2, y: r.top + r.height / 2, line: __aik().gRows[gi].line }; }, gi);
+  await p.mouse.click(cell.x, cell.y); await p.waitForTimeout(300);
+  ok(await p.locator('.rpick [data-rp]').count() === 2, '12b. vastuu-solu avaa valintalistan');
+  await p.locator('.rpick [data-rp="' + vr.x + '"]').check(); await p.waitForTimeout(300); await p.keyboard.press('Escape');
+  ok(await A(c => JSON.stringify(__aik().lines.find(l => l.id === c).resp), cell.line) === JSON.stringify([vr.x]), '12b. vastuu valittu tehtävälle');
+  await p.click('#vFlow'); await p.waitForTimeout(400);
+  await p.click('#fltBtn'); await p.waitForTimeout(200); await p.selectOption('#fcMode', 'resp'); await p.waitForTimeout(400);
+  ok(await A(c => [...document.querySelectorAll('#chart path[stroke]')].some(e => e.getAttribute('stroke') === 'var(' + c + ')'), vr.xc), '12b. viivat väritetään vastuun mukaan');
+  await p.click('[data-ronly="' + vr.y + '"]'); await p.waitForTimeout(400);
+  ok(await A(() => document.querySelectorAll('#chart path[data-role="body"]').length) === 0, '12b. suodatus vastuun mukaan piilottaa muut');
+  await p.click('#fcAll'); await p.waitForTimeout(300); await p.keyboard.press('Escape');
+  ok(await A(() => document.querySelectorAll('#chart path[data-role="body"]').length) >= 3, '12b. suodatuksen poisto palauttaa viivat');
+  ok(await A(() => { const a = __aik(), x = a.respF()[0]; x.avail = 1; const o = a.respOver(x); x.avail = undefined; return !!o; }), '12b. ylikuormavaroitus laskee ylityksen');
+  const vsnap = () => A(() => { const a = __aik(), so = a.stateObj(); return JSON.stringify({ r: so.resp.map(x => x.name), l: a.lines.map(l => l.resp || null), cm: so.view.cm }); });
+  const vs1 = await vsnap();
+  for (const k of ['bl', 'st']) await p.click('[data-ptog=' + k + ']'); await p.waitForTimeout(200); // Tavoite ja Tilanne takaisin päälle
+
   // 13. Tulostus: valikko aukeaa ja tuloste sisältää aikataulun, PDF syntyy
   await p.click('#prtBtn'); ok(await p.locator('#prtPop').isVisible(), '13. tulostusvalikko aukeaa'); await p.keyboard.press('Escape');
   const doc = await A(() => __aik().prtDoc('A4', false));
@@ -118,6 +141,7 @@ const stub = () => {
   await p.click('#saveBtn').catch(() => { }); await p.waitForTimeout(800);
   await p.reload(); await p.waitForSelector('#chart'); await p.waitForTimeout(1200);
   const snap2 = await A(() => { const a = __aik(); return JSON.stringify({ l: a.lines.map(l => [a.trade(l.trade).name, l.start, a.tasks(l).length, a.tasks(l).map(t => (l.ov[t.locId] || {}).pct || 0)]), d: a.deps.length, loc: a.LOCS.map(x => x.name), bl: a.stateObj().baselines.map(b => b.name), st: a.stateObj().statusDay }); });
+  ok(await vsnap() === vs1, '14. vastuut, tehtävien vastuut ja värimoodi säilyvät uudelleenavauksessa');
   ok(snap2 === snap, '14. projekti avautuu samana uudelleenlatauksen jälkeen' + (snap2 === snap ? '' : ': ' + snap + ' ≠ ' + snap2));
 
   // 15. Iso sijaintirakenne: 2 taloa × 3 rappua × 6 kerrosta × 4 asuntoa = 144 asuntoa, 20 työlajia koko kohteeseen
