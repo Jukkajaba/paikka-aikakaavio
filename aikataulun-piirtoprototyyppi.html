@@ -715,6 +715,7 @@ const DEF_RES = () => [{ id: 'hlo', name: 'Työntekijät', unit: 'hlö' }];
 let RES = DEF_RES();
 // vastuut (urakoitsija, työnjohtaja ym.): {id, name, col, avail?, kind?}. Tehtävällä l.resp = [id,…] (ensimmäinen = päävastuu), työlajilla t.resp = oletus
 let RESP = [];
+const respFit = (t, w) => { const m = Math.max(3, Math.floor((w - 14) / 6.8)); t = String(t || ''); return t.length <= m ? t : t.slice(0, m - 1) + '…'; }; // solun teksti mahtuu sarakkeeseen (kokoteksti title-vihjeenä)
 const respById = id => RESP.find(r => r.id === id) || null;
 const respOf = l => { // tehtävän voimassa olevat vastuut: oma lista, muuten työlajin oletus
   if (!l) return []; const t = TRADES.find(x => x.id === l.trade), src = Array.isArray(l.resp) ? l.resp : (t && Array.isArray(t.resp) ? t.resp : []);
@@ -2126,7 +2127,7 @@ const XLS = (() => {
     const D = gDimOn ? gDim : readDim();
     const W = gPrintW || Math.max(320, D.sw || Math.floor(D.ww - 12)), narrow = W < 640, HEAD = CAL.ax === 'wd' ? 46 : 34, rowH = gPrintRowH || ROWH[gRowK], RIGHT = 14;
     const NAME = narrow ? 150 : 215, vc = vCols(), cw = narrow ? [] : vc.map(k => colW(k)).concat(stOn() ? [34] : []).concat(curBl() ? [40] : []).concat(fcOn() ? [40] : []), colX = []; let cx = 12 + NAME; cw.forEach(w => { cx += w; colX.push(cx); });
-    const LEFT = cx + 10, visD = Math.min(calLen(), Math.max(calVpw(), gVisW * calVpw())), dayW = (W - LEFT - RIGHT) / visD;
+    const LEFT = cx + 18, visD = Math.min(calLen(), Math.max(calVpw(), gVisW * calVpw())), dayW = (W - LEFT - RIGHT) / visD;
     gOff = clamp(gOff, 0, Math.max(0, calLen() - visD));
     gGeo = { W: W, LEFT: LEFT, RIGHT: RIGHT, dayW: dayW, rowH: rowH, NAME: NAME, colX: colX, narrow: narrow, visD: visD, cols: vc, cw: cw, blK: curBl() ? vc.length + (stOn() ? 1 : 0) : -1, fcK: fcOn() ? vc.length + (stOn() ? 1 : 0) + (curBl() ? 1 : 0) : -1 };
     gVisEl.value = Math.min(gVisW, N_WEEKS);
@@ -2198,7 +2199,7 @@ const XLS = (() => {
       if (r.g && !(r.gk && r.empty)) cov.push('<text class="gt" x="' + (12 + (r.lvl || 0) * 12) + '" y="' + (mid + 4) + '">' + (r.closed ? '▸' : '▾') + '</text>');
       cov.push('<text class="gt' + (r.g ? ' gg' : '') + (r.entry ? ' gnew' : '') + '" x="' + ind + '" y="' + (mid + 4) + '">' + esc(lab) + '<title>' + esc(r.label) + '</title></text>');
       const bsp = blRow(r), fsp = fcRow(r);
-      if (!g.narrow && !r.empty) g.cols.map(k => gCell(r, k)).concat(stOn() ? [r.pct != null && r.pct > 0 ? String(Math.round(r.pct)) : ''] : []).concat(curBl() ? [bsp ? (r1(bestEndRow(r) - bsp.e) > 0 ? '+' : r1(bestEndRow(r) - bsp.e) < 0 ? '−' : '') + dd(Math.abs(bestEndRow(r) - bsp.e)) : ''] : []).concat(fcOn() ? [fsp ? (r1(fsp.e - r.e) > 0 ? '+' : r1(fsp.e - r.e) < 0 ? '−' : '') + dd(Math.abs(fsp.e - r.e)) : ''] : []).forEach((t, k) => cov.push('<text class="gc' + (k < g.cols.length && gEditable(r, g.cols[k]) ? ' gce' : '') + '" x="' + (g.colX[k] - g.cw[k] / 2).toFixed(1) + '" y="' + (mid + 4) + '" text-anchor="middle"' + ((g.cols[k] === 'crew' && (over || agOver)) || (g.cols[k] === 'extra' && /h$/.test(t)) || ((k === g.blK || k === g.fcK) && String(t).charAt(0) === '+') ? ' style="fill:var(--warn);font-weight:700"' : (k === g.blK && String(t).charAt(0) === '−' ? ' style="fill:#2E9E6B;font-weight:700"' : '')) + '>' + t + (g.cols[k] === 'crew' && (over || agOver) ? '▲' : '') + '</text>'));
+      if (!g.narrow && !r.empty) g.cols.map(k => gCell(r, k)).concat(stOn() ? [r.pct != null && r.pct > 0 ? String(Math.round(r.pct)) : ''] : []).concat(curBl() ? [bsp ? (r1(bestEndRow(r) - bsp.e) > 0 ? '+' : r1(bestEndRow(r) - bsp.e) < 0 ? '−' : '') + dd(Math.abs(bestEndRow(r) - bsp.e)) : ''] : []).concat(fcOn() ? [fsp ? (r1(fsp.e - r.e) > 0 ? '+' : r1(fsp.e - r.e) < 0 ? '−' : '') + dd(Math.abs(fsp.e - r.e)) : ''] : []).forEach((t, k) => cov.push('<text class="gc' + (k < g.cols.length && gEditable(r, g.cols[k]) ? ' gce' : '') + '" x="' + (g.colX[k] - g.cw[k] / (g.cols[k] === 'resp' ? 1 : 2) + (g.cols[k] === 'resp' ? 8 : 0)).toFixed(1) + '" y="' + (mid + 4) + '" text-anchor="' + (g.cols[k] === 'resp' ? 'start' : 'middle') + '"' + ((g.cols[k] === 'crew' && (over || agOver)) || (g.cols[k] === 'extra' && /h$/.test(t)) || ((k === g.blK || k === g.fcK) && String(t).charAt(0) === '+') ? ' style="fill:var(--warn);font-weight:700"' : (k === g.blK && String(t).charAt(0) === '−' ? ' style="fill:#2E9E6B;font-weight:700"' : '')) + '>' + (g.cols[k] === 'resp' ? esc(respFit(t, g.cw[k])) + (t ? '<title>' + esc(t) + '</title>' : '') : t) + (g.cols[k] === 'crew' && (over || agOver) ? '▲' : '') + '</text>'));
       const x0 = X(r.s), x1 = XE(r.e), col = r.col ? colorOf(r.col) : 'var(--ink)', sel = gRowSel(r), by0 = stOn() ? 3.5 : 5, bh = stOn() ? 9 : rowH - 10;
       if (r.empty) { /* tyhjällä ryhmällä ei palkkia */ }
       else if (r.g) {
@@ -2801,7 +2802,7 @@ const XLS = (() => {
     if (t.id === 'schFile' && t.files && t.files[0] && /\.xlsx$/i.test(t.files[0].name)) { const fr = new FileReader(); fr.onload = async () => { try { const rows = await XLS.read(fr.result); schBox.querySelector('#schTxt').value = schTsv(rows); schLoad(schTsv(rows)); } catch (er) { schBox.querySelector('#schBody').innerHTML = '<p class="w">Excel-tiedostoa ei voitu lukea (' + esc(er.message || er) + '). Kopioi taulukko Excelistä ja liitä se yllä olevaan kenttään.</p>'; } }; fr.readAsArrayBuffer(t.files[0]); return; }
     if (t.id === 'schFile' && t.files && t.files[0]) { const fr = new FileReader(); fr.onload = () => { let tx = String(fr.result || ''); if (tx.charCodeAt(0) === 0xfeff) tx = tx.slice(1); schBox.querySelector('#schTxt').value = tx; schLoad(tx); }; fr.readAsText(t.files[0], 'utf-8'); }
   });
-  window.__aik = () => ({ respF: () => RESP, respOf: respOf, respAdd: respAdd, respDel: respDel, setLocSel: setLocSel, gIndent: gIndent, gOutdent: gOutdent, dupLine: dupLine, addFlat: addFlatTask, milesF: () => miles, applyAreas: () => { applyAreas(); syncLocs(); }, gApply: gApply, gCell: gCell, gRowsF: () => gRows, cpm: () => CPM ? { n: CPM.n, crit: CPM.crit.size, dep: CPM.depCrit.size, end: CPM.end, flt: [...CPM.flt.values()] } : null, lines: lines, groups: groups, tasks: tasks, totalQty: totalQty, LOCS: LOCS, trade: trade, selLoc: selLoc, selId: selId, deps: deps, LT: LT, TRADES: TRADES, gRows: gRows, prtDoc: buildPrintDoc, schExport: schExport, schTsv: schTsv, schLoad: schLoad, XLS: XLS, schApply: schApply, SCH: SCH, stateObj: () => stateObj() });
+  window.__aik = () => ({ gGeo: () => gGeo, respF: () => RESP, respOf: respOf, respAdd: respAdd, respDel: respDel, setLocSel: setLocSel, gIndent: gIndent, gOutdent: gOutdent, dupLine: dupLine, addFlat: addFlatTask, milesF: () => miles, applyAreas: () => { applyAreas(); syncLocs(); }, gApply: gApply, gCell: gCell, gRowsF: () => gRows, cpm: () => CPM ? { n: CPM.n, crit: CPM.crit.size, dep: CPM.depCrit.size, end: CPM.end, flt: [...CPM.flt.values()] } : null, lines: lines, groups: groups, tasks: tasks, totalQty: totalQty, LOCS: LOCS, trade: trade, selLoc: selLoc, selId: selId, deps: deps, LT: LT, TRADES: TRADES, gRows: gRows, prtDoc: buildPrintDoc, schExport: schExport, schTsv: schTsv, schLoad: schLoad, XLS: XLS, schApply: schApply, SCH: SCH, stateObj: () => stateObj() });
   window.__aik0 = window.__aik; window.__aik = function () { const o = window.__aik0.apply(this, arguments); o.unlockQty = id => qUnl.add(id); return o; };
   document.getElementById('impBtn').addEventListener('click', () => { impBox.classList.add('on'); });
   impBox.addEventListener('change', e => {
@@ -4536,7 +4537,7 @@ const XLS = (() => {
   // ---------- Ilmoita ongelma ----------
   // Raportti kootaan paikallisesti eikä lähde minnekään automaattisesti: käyttäjä kopioi sen tai lataa tiedostona.
   // Myöhemmin sama sisältö voidaan lähettää rajapinnan kautta käyttäjän luvalla.
-  const APP_BUILD = '318'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
+  const APP_BUILD = '319'; document.title = document.title.replace(/ ·? ?v\d+$/, '') + ' · v' + APP_BUILD;
   const actLog = []; const pushAct = s => { actLog.push(s); if (actLog.length > 40) actLog.shift(); };
   document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('button,[data-act],[data-role],[data-field],[data-pj]'); if (el) pushAct('click ' + (el.id || el.dataset.act || el.dataset.role || el.dataset.field || el.dataset.pj || el.tagName)); }, true);
   document.addEventListener('change', e => { const el = e.target, f = el.dataset && el.dataset.field || el.id || el.tagName, n = parseFloat(el.value); pushAct('change ' + f + (el.type === 'number' && isFinite(n) ? '=' + n : '')); }, true); // vain numerot, ei vapaata tekstiä
