@@ -26,6 +26,8 @@ const { chromium } = require('playwright');
   ok(await p.evaluate(() => __aik().respF().length) === 2, 'uusia vastuita ei luotu');
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   ok(await p.locator('.rpick').count() === 0, 'Esc sulkee');
+  const sub = await p.evaluate(() => { const R = __aik().gRows; for (let i = 0; i < 6; i++) if (R[i] && !R[i].g && R[i].line != null && !R[i].gk) return i; return -1; });
+  if (sub >= 0) { const q = await p.evaluate(gi => { const G = __aik().gGeo(), k = G.cols.indexOf('resp'), r = document.querySelector('rect[data-gi="' + gi + '"]').getBoundingClientRect(), sv = document.querySelector('#gantt').getBoundingClientRect(); return { x: sv.left + G.colX[k] - G.cw[k] / 2, y: r.top + r.height / 2 }; }, sub); await p.mouse.click(q.x, q.y); await p.waitForTimeout(300); ok(await p.locator('.rpick [data-rp]').count() === 2, 'sijaintirivin tyhjä vastuu-solu avaa valinnan'); await p.keyboard.press('Escape'); } else console.log('(ei sijaintiriviä näkyvissä)');
   await p.evaluate(() => { const b = document.getElementById('listBtn') || [...document.querySelectorAll('button')].find(x => /Työvaiheet/.test(x.textContent)); if (b) b.click(); }); await p.waitForTimeout(500);
   const nb = await p.locator('[data-lresp]').count();
   if (nb) { await p.locator('[data-lresp]').first().click(); await p.waitForTimeout(300); ok(await p.locator('.rpick [data-rp]').count() === 2, 'Työvaiheet-listan vastuupainike avaa valintalistan'); await p.keyboard.press('Escape'); } else console.log('(lista ei auki, ohitettu)');
